@@ -1,0 +1,17 @@
+# Dependencies & build outputs
+node_modules/
+src-tauri/target/
+*.exe
+*.msi
+*.zip
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local secrets / env
+.env
+.env.*
+config.json

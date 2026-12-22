@@ -1,0 +1,57 @@
+[package]
+name = "werger"
+version = "0.1.0"
+description = "Werger — Ultra-lightweight smart desktop translator powered by Rust & Tauri"
+authors = ["Werger"]
+edition = "2021"
+rust-version = "1.77"
+
+[lib]
+name = "werger_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[features]
+default = ["desktop"]
+desktop = [
+    "dep:tauri",
+    "dep:tauri-build",
+    "dep:tauri-plugin-global-shortcut",
+    "dep:tauri-plugin-single-instance",
+    "dep:arboard",
+]
+
+[build-dependencies]
+tauri-build = { version = "2", optional = true, features = [] }
+
+[dependencies]
+# Core (always compiled — fully testable without WebKit/GTK)
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+urlencoding = "2"
+dirs = "6"
+thiserror = "2"
+
+# Desktop shell (Tauri v2)
+tauri = { version = "2", optional = true, features = ["tray-icon"] }
+tauri-plugin-global-shortcut = { version = "2", optional = true }
+tauri-plugin-single-instance = { version = "2", optional = true }
+arboard = { version = "3", optional = true }
+
+# Native Windows clipboard/selection/focus/SendInput hooks (zero heavy deps)
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_System_DataExchange",
+    "Win32_System_Registry",
+] }
+
+[profile.release]
+panic = "abort"
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true

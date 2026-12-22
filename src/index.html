@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="fa" dir="rtl" data-theme="system" data-style="apple">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Werger — مترجم هوشمند</title>
+  <meta name="description" content="مترجم دسکتاپ سبک و سریع با پشتیبانی از فارسی، کوردی سورانی، کورمانجی، انگلیسی و بیش از ۱۱۲ زبان" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="window-frame">
+    <main class="popover" id="popover" role="application" aria-label="Werger Translator">
+      <!-- Top Bar (Draggable on desktop) -->
+      <header class="topbar" data-tauri-drag-region>
+        <div class="brand" data-tauri-drag-region>
+          <span class="brand-glyph" aria-hidden="true">
+            <img src="./assets/werger-logo.svg" alt="" width="22" height="22" draggable="false" />
+          </span>
+          <span class="brand-title">Werger</span>
+        </div>
+
+        <nav class="segmented" role="tablist" aria-label="Navigation">
+          <span class="segmented-thumb" id="segmentedThumb" aria-hidden="true"></span>
+          <button type="button" class="segmented-btn is-active" id="tabTranslate" role="tab" aria-selected="true" aria-controls="viewTranslate" data-i18n="tab_translate">ترجمه</button>
+          <button type="button" class="segmented-btn" id="tabSettings" role="tab" aria-selected="false" aria-controls="viewSettings" data-i18n="tab_settings">تنظیمات</button>
+        </nav>
+
+        <button type="button" class="icon-btn" id="btnClose" aria-label="بستن">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none">
+            <path d="M6 6L18 18M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </header>
+
+      <!-- TRANSLATE VIEW -->
+      <section class="view is-active" id="viewTranslate" role="tabpanel" aria-labelledby="tabTranslate">
+        <div class="lang-toolbar">
+          <button type="button" class="picker-trigger" id="sourceLangBtn" aria-haspopup="dialog">
+            <span class="dot" aria-hidden="true"></span>
+            <span class="picker-label" id="sourceLangLabel">تشخیص خودکار</span>
+            <svg class="trigger-chevron" width="11" height="11" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M7 10L12 15L17 10" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+
+          <button type="button" class="swap-btn" id="btnSwap" aria-label="Swap">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none">
+              <path d="M7 10H19L15.5 6.5M17 14H5L8.5 17.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+
+          <button type="button" class="picker-trigger" id="targetLangBtn" aria-haspopup="dialog">
+            <span class="picker-label" id="targetLangLabel">هوشمند</span>
+            <svg class="trigger-chevron" width="11" height="11" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M7 10L12 15L17 10" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+        </div>
+
+        <div class="chip-strip" id="quickLangChips" aria-label="Quick languages"></div>
+
+        <div class="surface source-surface">
+          <textarea
+            id="sourceInput"
+            rows="2"
+            dir="auto"
+            aria-label="Source text"
+            data-i18n-placeholder="source_placeholder"
+            placeholder="متن را بنویسید یا سلکت و شورتکات بزنید…"
+            spellcheck="false"
+          ></textarea>
+          <div class="surface-meta">
+            <span class="mode-tag" id="modeTag">هوشمند</span>
+            <button type="button" class="text-btn" id="btnClear" data-i18n="clear" hidden>پاک کردن</button>
+          </div>
+        </div>
+
+        <div class="surface output-surface" id="outputSurface">
+          <div class="output-body" id="outputText" dir="auto" aria-live="polite">
+            <span class="placeholder-text" data-i18n="output_placeholder">ترجمه اینجا نمایش داده می‌شود…</span>
+          </div>
+          <div class="surface-meta">
+            <span class="meta-caption" id="metaCaption"></span>
+            <span class="error-caption" id="errorCaption" role="alert" aria-live="assertive" hidden></span>
+          </div>
+        </div>
+
+        <footer class="action-bar">
+          <div class="action-group">
+            <button type="button" class="btn btn-primary" id="btnReplace">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M4 12H16M16 12L12 8M16 12L12 16M20 6V18" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span data-i18n="replace">جایگزین</span>
+              <kbd><bdi dir="ltr">Ctrl↵</bdi></kbd>
+            </button>
+            <button type="button" class="btn btn-secondary" id="btnCopy">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <rect x="9" y="9" width="11" height="11" rx="2.5" stroke="currentColor" stroke-width="2"/>
+                <path d="M15 9V6.5C15 5.12 13.88 4 12.5 4H6.5C5.12 4 4 5.12 4 6.5V12.5C4 13.88 5.12 15 6.5 15H9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+              <span id="copyLabel">کپی</span>
+            </button>
+          </div>
+          <span class="kbd-hint"><kbd><bdi dir="ltr">Esc</bdi></kbd> <span data-i18n="close">بستن</span></span>
+        </footer>
+      </section>
+
+      <!-- SETTINGS VIEW (No inner scrollbar — dynamic window height) -->
+      <section class="view" id="viewSettings" role="tabpanel" aria-labelledby="tabSettings" hidden>
+        <div class="settings-scroll">
+          <!-- Style & Appearance -->
+          <div class="settings-group">
+            <div class="group-title" data-i18n="grp_appearance">استایل و ظاهر</div>
+            <div class="group-card">
+              <div class="setting-row stack">
+                <div class="style-picker" id="styleSegments" role="radiogroup" aria-label="UI Style">
+                  <button type="button" class="style-opt is-active" data-style="apple" role="radio" aria-checked="true">Apple HIG</button>
+                  <button type="button" class="style-opt" data-style="fluent2" role="radio" aria-checked="false">Fluent 2</button>
+                  <button type="button" class="style-opt" data-style="material3" role="radio" aria-checked="false">Material 3</button>
+                </div>
+              </div>
+              <div class="setting-row">
+                <label class="row-label" for="cfgUiLang" data-i18n="ui_lang_label">زبان برنامه</label>
+                <div class="select-wrap compact">
+                  <select id="cfgUiLang">
+                    <option value="fa">فارسی</option>
+                    <option value="en">English</option>
+                    <option value="ckb">کوردی (سۆرانی)</option>
+                    <option value="ku">Kurdî (Kurmancî)</option>
+                  </select>
+                  <svg class="select-chevron" width="11" height="11" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 10L12 15L17 10" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </div>
+              </div>
+              <div class="setting-row">
+                <label class="row-label" for="cfgTheme" data-i18n="theme_label">پوسته</label>
+                <div class="select-wrap compact">
+                  <select id="cfgTheme">
+                    <option value="system" data-i18n="theme_system">هماهنگ با سیستم</option>
+                    <option value="light" data-i18n="theme_light">روشن</option>
+                    <option value="dark" data-i18n="theme_dark">تیره</option>
+                  </select>
+                  <svg class="select-chevron" width="11" height="11" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 10L12 15L17 10" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </div>
+              </div>
+              <div class="setting-row">
+                <label class="row-label" for="cfgAutoHide" data-i18n="auto_hide_label">بستن خودکار با کلیک بیرون</label>
+                <label class="switch"><input type="checkbox" id="cfgAutoHide" role="switch" /><span class="slider"></span></label>
+              </div>
+              <div class="setting-row">
+                <div class="row-copy">
+                  <label class="row-label" for="cfgLaunchStartup" data-i18n="launch_startup_label">اجرای خودکار با شروع ویندوز</label>
+                  <span class="row-desc" data-i18n="launch_startup_desc">فعال در کنار ساعت (System Tray)</span>
+                </div>
+                <label class="switch"><input type="checkbox" id="cfgLaunchStartup" role="switch" /><span class="slider"></span></label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Languages (Searchable across all 112+ languages!) -->
+          <div class="settings-group">
+            <div class="group-title" data-i18n="grp_languages">زبان‌های پیش‌فرض هوشمند</div>
+            <div class="group-card">
+              <div class="setting-row">
+                <span class="row-label" data-i18n="native_lang_label">زبان مادری (حالت خواندن)</span>
+                <button type="button" class="picker-trigger compact" id="cfgNativeLangBtn" aria-haspopup="dialog">
+                  <span class="picker-label" id="cfgNativeLangLabel">فارسی</span>
+                  <svg class="trigger-chevron" width="11" height="11" viewBox="0 0 24 24" fill="none"><path d="M7 10L12 15L17 10" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+              </div>
+              <div class="setting-row">
+                <span class="row-label" data-i18n="write_lang_label">زبان نوشتن (حالت ۲)</span>
+                <button type="button" class="picker-trigger compact" id="cfgTargetLangBtn" aria-haspopup="dialog">
+                  <span class="picker-label" id="cfgTargetLangLabel">انگلیسی</span>
+                  <svg class="trigger-chevron" width="11" height="11" viewBox="0 0 24 24" fill="none"><path d="M7 10L12 15L17 10" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+              </div>
+              <div class="setting-row stack shortcuts-section">
+                <div class="shortcuts-header">
+                  <span class="row-label" data-i18n="grp_lang_shortcuts">شورتکات انتخاب زبان مقصد</span>
+                  <button type="button" class="btn btn-ghost mini-add" id="btnAddLangShortcut" data-i18n="add_lang_shortcut">+ افزودن زبان</button>
+                </div>
+                <div class="lang-shortcuts-grid" id="langShortcutsList"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Hotkeys -->
+          <div class="settings-group">
+            <div class="group-title" data-i18n="grp_hotkeys">کلیدهای ترکیبی</div>
+            <div class="group-card">
+              <div class="setting-row">
+                <div class="row-copy">
+                  <span class="row-label" data-i18n="primary_hotkey_label">شورتکات اصلی</span>
+                  <span class="row-desc" data-i18n="hotkey_hint">کلیک کنید و ترکیب جدید را بزنید</span>
+                </div>
+                <button type="button" class="hotkey-btn" id="cfgHotkey" data-field="hotkey">Alt+Shift+Q</button>
+              </div>
+              <div class="setting-row">
+                <div class="row-copy">
+                  <span class="row-label" data-i18n="replace_hotkey_label">شورتکات جایگزینی فوری</span>
+                  <span class="row-desc" data-i18n="replace_hotkey_desc">اختیاری · بدون باز کردن پنجره</span>
+                </div>
+                <div class="hotkey-pair">
+                  <button type="button" class="hotkey-btn subtle" id="cfgReplaceHotkey" data-field="replace_hotkey">تنظیم نشده</button>
+                  <button type="button" class="mini-clear" id="clearReplaceHotkey" aria-label="Clear">×</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Replace Behavior -->
+          <div class="settings-group">
+            <div class="group-title" data-i18n="grp_replace">رفتار جایگزینی متن (حالت ۲)</div>
+            <div class="group-card">
+              <div class="setting-row">
+                <label class="row-label" for="cfgEnableReplace" data-i18n="enable_replace_label">فعال بودن دکمه جایگزینی</label>
+                <label class="switch"><input type="checkbox" id="cfgEnableReplace" role="switch" /><span class="slider"></span></label>
+              </div>
+              <div class="setting-row">
+                <label class="row-label" for="cfgAutoReplace" data-i18n="auto_replace_label">جایگزینی خودکار در حالت نوشتن</label>
+                <label class="switch"><input type="checkbox" id="cfgAutoReplace" role="switch" /><span class="slider"></span></label>
+              </div>
+              <div class="setting-row">
+                <label class="row-label" for="cfgPreserveClipboard" data-i18n="preserve_clip_label">حفظ محتوای قبلی کلیپ‌بورد</label>
+                <label class="switch"><input type="checkbox" id="cfgPreserveClipboard" role="switch" /><span class="slider"></span></label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Engine -->
+          <div class="settings-group">
+            <div class="group-title" data-i18n="grp_engine">موتور ترجمه</div>
+            <div class="group-card">
+              <div class="setting-row stack">
+                <div class="segmented wide" id="providerSegments" role="radiogroup" aria-label="Translation engine">
+                  <button type="button" class="segmented-btn is-active" data-provider="google_free" role="radio" aria-checked="true" data-i18n="eng_google">Google رایگان</button>
+                  <button type="button" class="segmented-btn" data-provider="gemini" role="radio" aria-checked="false" data-i18n="eng_gemini">Gemini AI</button>
+                  <button type="button" class="segmented-btn" data-provider="openai_compatible" role="radio" aria-checked="false" data-i18n="eng_openai">OpenAI / Groq</button>
+                </div>
+              </div>
+
+              <div class="provider-fields" id="googleInfo">
+                <p class="hint-text" data-i18n="google_hint">زنجیره جایگزین ضد-429 · بدون API Key · فارسی، کوردی سورانی (ckb)، کورمانجی (ku) و ۱۱۲+ زبان.</p>
+              </div>
+
+              <div class="provider-fields" id="geminiFields" hidden>
+                <div class="field-row">
+                  <label for="cfgGeminiKey" data-i18n="api_key_label">کلید API</label>
+                  <input type="password" id="cfgGeminiKey" placeholder="AIza..." autocomplete="off" dir="ltr" />
+                </div>
+                <div class="field-row">
+                  <label for="cfgGeminiModel" data-i18n="model_label">مدل</label>
+                  <input type="text" id="cfgGeminiModel" placeholder="gemini-2.5-flash-lite" dir="ltr" />
+                </div>
+              </div>
+
+              <div class="provider-fields" id="openaiFields" hidden>
+                <div class="field-row">
+                  <label for="cfgOpenaiUrl" data-i18n="base_url_label">Base URL</label>
+                  <input type="text" id="cfgOpenaiUrl" placeholder="https://api.groq.com/openai/v1" dir="ltr" />
+                </div>
+                <div class="field-row">
+                  <label for="cfgOpenaiKey" data-i18n="api_key_label">کلید API</label>
+                  <input type="password" id="cfgOpenaiKey" placeholder="gsk_... / sk-..." autocomplete="off" dir="ltr" />
+                </div>
+                <div class="field-row">
+                  <label for="cfgOpenaiModel" data-i18n="model_label">مدل</label>
+                  <input type="text" id="cfgOpenaiModel" placeholder="llama-3.3-70b-versatile" dir="ltr" />
+                </div>
+              </div>
+
+              <div class="setting-row" id="toneRow" hidden>
+                <span class="row-label" data-i18n="tone_label">لحن ترجمه</span>
+                <div class="select-wrap compact">
+                  <select id="cfgTone" aria-label="Tone">
+                    <option value="natural" data-i18n="tone_natural">طبیعی</option>
+                    <option value="formal" data-i18n="tone_formal">رسمی</option>
+                    <option value="casual" data-i18n="tone_casual">محاوره‌ای</option>
+                    <option value="technical" data-i18n="tone_technical">فنی</option>
+                  </select>
+                  <svg class="select-chevron" width="11" height="11" viewBox="0 0 24 24" fill="none"><path d="M7 10L12 15L17 10" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </div>
+              </div>
+
+              <div class="setting-row">
+                <span class="row-label" data-i18n="cache_label">حافظه موقت ترجمه‌ها</span>
+                <button type="button" class="btn btn-ghost" id="btnClearCache" data-i18n="clear_cache">پاک کردن کش</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <footer class="action-bar settings-footer">
+          <span class="save-status" id="saveStatus" aria-live="polite"></span>
+          <button type="button" class="btn btn-primary" id="btnSaveSettings" data-i18n="save_settings">ذخیره تنظیمات</button>
+        </footer>
+      </section>
+
+      <!-- SEARCHABLE LANGUAGE PICKER OVERLAY (All 112+ languages) -->
+      <div class="picker-overlay" id="langPickerOverlay" role="dialog" aria-modal="true" aria-labelledby="langPickerTitle" hidden>
+        <div class="picker-sheet">
+          <div class="picker-head">
+            <span id="langPickerTitle" class="picker-title">انتخاب زبان</span>
+            <button type="button" class="icon-btn" id="closeLangPicker" aria-label="Close">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none"><path d="M6 6L18 18M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+            </button>
+          </div>
+          <div class="picker-search-wrap">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/>
+              <path d="M20 20L16.5 16.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+            <input type="search" id="langSearchInput" autocomplete="off" spellcheck="false" placeholder="جستجوی زبان…" />
+          </div>
+          <div class="picker-list" id="langPickerList" role="listbox"></div>
+          <div class="picker-pager" id="langPickerPager">
+            <button type="button" class="pager-btn" id="pickerPrevBtn" aria-label="Previous">‹</button>
+            <span class="pager-info" id="pickerPageInfo" dir="ltr">1 / 1</span>
+            <button type="button" class="pager-btn" id="pickerNextBtn" aria-label="Next">›</button>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="./locales/index.js"></script>
+  <script src="./locales/fa.js"></script>
+  <script src="./locales/en.js"></script>
+  <script src="./locales/ckb.js"></script>
+  <script src="./locales/ku.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

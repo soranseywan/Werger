@@ -1,0 +1,162 @@
+use crate::core::config::AppConfig;
+use crate::core::languages::{LanguageInfo, SUPPORTED_LANGUAGES};
+use crate::core::translator::{TranslateRequest, TranslateResponse};
+use crate::hotkey;
+use crate::platform::{self, CursorPoint};
+use crate::AppState;
+use std::sync::Arc;
+use tauri::{AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, State, WebviewWindow};
+
+const POPUP_WIDTH: i32 = 384;
+const POPUP_ESTIMATED_HEIGHT: i32 = 292;
+
+pub fn show_popup_near_cursor(app: &AppHandle, view: &str) {
+    if let Some(win) = app.get_webview_window("main") {
+        let cursor = None;
+        position_window_at(&win, cursor);
+        let _ = win.show();
+        let _ = win.set_focus();
+        let _ = win.emit("open-view", view);
+    }
+}
+
+pub fn position_window_at(win: &WebviewWindow, cursor: Option<CursorPoint>) {
+    let Some(pt) = cursor else {
+        let _ = win.center();
+        return;
+    };
+
+    // Place popup neatly right below/beside cursor, clamped to monitor bounds.
+    let mut x = pt.x - POPUP_WIDTH / 2;
+    let mut y = pt.y + 18;
+
+    if let Ok(Some(monitor)) = win.current_monitor() {
+        let size = monitor.size();
+        let pos = monitor.position();
+        let min_x = pos.x + 12;
+        let max_x = pos.x + size.width as i32 - POPUP_WIDTH - 12;
+        let min_y = pos.y + 12;
+        let max_y = pos.y + size.height as i32 - POPUP_ESTIMATED_HEIGHT - 12;
+
+        x = x.clamp(min_x, max_x.max(min_x));
+        if y > max_y {
+            y = (pt.y - POPUP_ESTIMATED_HEIGHT - 14).max(min_y);
+        } else {
+            y = y.clamp(min_y, max_y.max(min_y));
+        }
+    }
+
+    let _ = win.set_position(PhysicalPosition::new(x, y));
+}
+
+#[tauri::command]
+pub fn get_config(state: State<'_, Arc<AppState>>) -> AppConfig {
+    let mut cfg = state.config.lock().unwrap().clone();
+    #[cfg(windows)]
+    {
+        cfg.launch_at_startup = platform::is_launch_at_startup_enabled();
+    }
+    cfg
+}
+
+#[tauri::command]
+pub fn save_config(
+    app: AppHandle,
+    state: State<'_, Arc<AppState>>,
+    mut new_config: AppConfig,
+) -> Result<AppConfig, String> {
+    new_config.ensure_valid();
+
+    let (old_hotkey, old_replace, old_startup) = {
+        let cfg = state.config.lock().unwrap();
+        (cfg.hotkey.clone(), cfg.replace_hotkey.clone(), cfg.launch_at_startup)
+    };
+
+    if old_hotkey != new_config.hotkey || old_replace != new_config.replace_hotkey {
+        hotkey::register_hotkeys(
+            &app,
+            &state,
+            &new_config.hotkey,
+            &new_config.replace_hotkey,
+        )?;
+    }
+
+    if old_startup != new_config.launch_at_startup {
+        platform::set_launch_at_startup(new_config.launch_at_startup)?;
+    }
+
+    new_config.save()?;
+    *state.config.lock().unwrap() = new_config.clone();
+    let _ = app.emit("config-updated", &new_config);
+    Ok(new_config)
+}
+
+#[tauri::command]
+pub fn get_languages() -> &'static [LanguageInfo] {
+    SUPPORTED_LANGUAGES
+}
+
+#[tauri::command]
+pub async fn translate_text(
+    state: State<'_, Arc<AppState>>,
+    request: TranslateRequest,
+) -> Result<TranslateResponse, String> {
+    let cfg = state.config.lock().unwrap().clone();
+    state
+        .translator
+        .translate(request, &cfg)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn replace_in_source_app(
+    app: AppHandle,
+    state: State<'_, Arc<AppState>>,
+    text: String,
+) -> Result<(), String> {
+    let cfg = state.config.lock().unwrap().clone();
+    if !cfg.enable_replace_action {
+        return Err("قابلیت جایگزینی متن در تنظیمات غیرفعال است.".to_string());
+    }
+
+    let hwnd = *state.saved_hwnd.lock().unwrap();
+    let original_clipboard = state.saved_clipboard.lock().unwrap().clone();
+
+    if let Some(win) = app.get_webview_window("main") {
+        let _ = win.hide();
+    }
+
+    platform::paste_replacement(hwnd, &text, original_clipboard, cfg.preserve_clipboard)
+}
+
+#[tauri::command]
+pub fn copy_to_clipboard(text: String) -> Result<(), String> {
+    platform::set_clipboard_text(&text)
+}
+
+#[tauri::command]
+pub fn hide_window(app: AppHandle) {
+    if let Some(win) = app.get_webview_window("main") {
+        let _ = win.hide();
+    }
+}
+
+#[tauri::command]
+pub fn open_settings_view(app: AppHandle) {
+    show_popup_near_cursor(&app, "settings");
+}
+
+#[tauri::command]
+pub async fn clear_cache(state: State<'_, Arc<AppState>>) -> Result<(), String> {
+    state.translator.clear_cache().await;
+    Ok(())
+}
+
+#[tauri::command]
+pub fn set_window_height(app: AppHandle, height: f64) {
+    if let Some(win) = app.get_webview_window("main") {
+        let clamped = height.clamp(200.0, 740.0);
+        let _ = win.set_size(LogicalSize::new(384.0, clamped));
+    }
+}

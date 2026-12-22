@@ -1,0 +1,14 @@
+{
+  "name": "werger-translator",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Ultra-lightweight smart dual-mode desktop translator built with Rust & Tauri v2",
+  "scripts": {
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "test:core": "cargo test --manifest-path src-tauri/Cargo.toml --no-default-features"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1"
+  }
+}

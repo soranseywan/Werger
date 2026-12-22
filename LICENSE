@@ -1,0 +1,96 @@
+Werger Source-Available License (Version 1.0)
+Copyright (c) 2026 Soran Seywan (https://github.com/soranseywan)
+All rights reserved.
+
+================================================================================
+SUMMARY (NON-BINDING)
+--------------------------------------------------------------------------------
+You MAY:
+  [x] Use Werger for personal use.
+  [x] Use Werger internally inside companies and organizations (free of charge).
+  [x] Download and install Werger for free.
+  [x] View and study the source code.
+  [x] Modify the source code.
+  [x] Redistribute the original or modified software FOR FREE, provided you keep
+      this license, copyright notice, and author attribution intact.
+
+You MAY NOT:
+  [ ] Sell the original software, in whole or in part.
+  [ ] Sell modified versions, forks, or derivative works of the software.
+  [ ] Offer the software or modified versions as a paid product, paid bundle,
+      or paid hosted service without prior written permission from the Author.
+  [ ] Remove or alter the Author's name, attribution, or copyright notice.
+
+Note: For any commercial resale or separate licensing inquiries, contact the
+Author via https://github.com/soranseywan/Werger.
+================================================================================
+
+TERMS AND CONDITIONS
+
+1. Definitions
+   - "Author" / "Licensor" means Soran Seywan (https://github.com/soranseywan).
+   - "Software" means the Werger application source code, binaries, assets,
+     logos, icons, localization files, and accompanying documentation distributed
+     under this License.
+   - "Modified Version" means any fork, adaptation, build, translation, or
+     derivative work based upon or incorporating any part of the Software.
+   - "Commercial Redistribution" means selling, licensing for a fee, leasing,
+     renting, monetizing via paywall, or bundling for direct or indirect
+     monetary charge to third parties.
+
+2. Grant of Rights
+   Subject to full compliance with this License, the Author grants you a
+   worldwide, royalty-free, non-exclusive, revocable license to:
+   a) Download, install, and run the Software free of charge for personal use
+      AND for internal business/operational use within companies, teams, and
+      organizations (including commercial companies using the Software internally
+      as a productivity tool, provided they do not sell it to others).
+   b) Access, inspect, and study the source code of the Software.
+   c) Modify the Software to create Modified Versions for personal use, internal
+      organizational use, or free public distribution.
+   d) Share and redistribute unmodified copies or Modified Versions of the
+      Software to others strictly FREE OF CHARGE.
+
+3. Restrictions (No Selling by Others)
+   You may NOT:
+   a) Sell, rent, lease, sublicense for a fee, or otherwise engage in Commercial
+      Redistribution of the Software or any part thereof.
+   b) Sell, charge money for, paywall, or commercially distribute any Modified
+      Version or derivative work based on the Software.
+   c) Include the Software or any Modified Version as a paid feature or paid
+      add-on in another product or service without prior written consent from
+      the Author.
+
+4. Mandatory Attribution & Notice Preservation
+   Whenever you copy, build, publish, or redistribute the Software or any
+   Modified Version (in source or binary form), you MUST:
+   a) Retain the Author's name ("Soran Seywan") and this exact copyright notice
+      prominently in the repository, source distribution, documentation, and/or
+      credits/about notice of any binary distribution.
+   b) Include a complete, unmodified copy of this LICENSE file.
+   c) Clearly mark any Modified Version as modified so it is not misrepresented
+      as the official release of the Author.
+
+5. Third-Party Components
+   Third-party open-source dependencies, crates, and bundled fonts (such as
+   Inter and Vazirmatn under the SIL Open Font License, and Rust/Tauri crates
+   under MIT/Apache-2.0) remain governed by their respective licenses. Nothing
+   in this License restricts rights granted under those third-party licenses.
+
+6. Reservation of Rights
+   The Author retains all rights not expressly granted in this License,
+   including the exclusive right to sell, commercially license, or dual-license
+   the Software.
+
+7. Termination
+   This License terminates automatically if you breach any of its terms. Upon
+   termination, you must cease all distribution and use of the Software and
+   Modified Versions.
+
+8. No Warranty & Limitation of Liability
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+   AUTHOR BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY, WHETHER IN AN
+   ACTION OF CONTRACT, TORT, OR OTHERWISE, ARISING FROM, OUT OF, OR IN
+   CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
