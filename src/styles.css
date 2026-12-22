@@ -47,7 +47,7 @@
     rgba(244, 247, 252, 0.84) 52%,
     rgba(255, 255, 255, 0.88) 100%
   );
-  --glass-blur: blur(36px) saturate(210%);
+  --glass-blur: blur(20px) saturate(135%);
   --glass-border: rgba(255, 255, 255, 0.82);
   --glass-highlight: rgba(255, 255, 255, 0.95);
   --popover-shadow: 0 20px 48px rgba(15, 23, 42, 0.16),
@@ -524,6 +524,11 @@ body {
   width: 100%;
 }
 
+body {
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
 .popover {
   position: relative;
   width: 100%;
@@ -553,6 +558,17 @@ body {
   justify-content: space-between;
   gap: 8px;
   min-height: 26px;
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+#btnQuickSettings[aria-expanded="true"] {
+  background: var(--fill-tertiary);
+  color: var(--accent-text);
 }
 
 .brand {
@@ -606,52 +622,6 @@ body {
 
 .segmented.wide { width: 100%; }
 
-.segmented-thumb {
-  position: absolute;
-  top: 2px;
-  bottom: 2px;
-  inset-inline-start: 2px;
-  width: calc(50% - 2px);
-  border-radius: calc(var(--radius-control) - 2px);
-  background: var(--seg-thumb);
-  box-shadow: var(--seg-shadow);
-  transition: transform var(--dur-ui) var(--ease-ui);
-  pointer-events: none;
-}
-
-.segmented.at-settings .segmented-thumb {
-  transform: translateX(-100%);
-}
-:root[dir="ltr"] .segmented.at-settings .segmented-thumb {
-  transform: translateX(100%);
-}
-
-/* Fluent 2 crisp underline pivot tabs */
-:root[data-style="fluent2"] .topbar .segmented {
-  background: transparent;
-  padding: 0;
-  border-radius: 0;
-  gap: 4px;
-}
-:root[data-style="fluent2"] .topbar .segmented-thumb {
-  top: auto;
-  bottom: 0;
-  height: 2px;
-  width: calc(50% - 2px);
-  background: var(--accent);
-  box-shadow: none;
-  border-radius: 2px;
-}
-
-/* Material 3 pill segmented */
-:root[data-style="material3"] .topbar .segmented {
-  border-radius: 999px;
-  padding: 2px;
-}
-:root[data-style="material3"] .topbar .segmented-thumb {
-  border-radius: 999px;
-}
-
 .segmented-btn {
   position: relative;
   z-index: 1;
@@ -673,8 +643,18 @@ body {
   font-weight: 600;
 }
 
-:root[data-style="material3"] .topbar .segmented-btn.is-active {
-  color: var(--accent-text);
+#providerSegments .segmented-btn {
+  min-width: 0;
+  min-height: 32px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding-inline: 5px;
+}
+#providerSegments .segmented-btn:hover {
+  background: var(--surface-hover);
+}
+#providerSegments .segmented-btn:focus-visible {
+  outline-offset: -2px;
 }
 
 #providerSegments .segmented-btn.is-active {
@@ -685,6 +665,12 @@ body {
 :root[data-style="material3"] #providerSegments .segmented-btn.is-active {
   color: var(--accent-text);
   border-radius: 999px;
+}
+:root[data-style="material3"] #providerSegments {
+  border-radius: 999px;
+}
+:root[data-style="fluent2"] #providerSegments .segmented-btn.is-active {
+  box-shadow: inset 0 -2px var(--accent);
 }
 
 /* Style picker in Settings */
@@ -841,6 +827,66 @@ body {
   pointer-events: none;
 }
 
+@supports (appearance: base-select) and selector(select::picker(select)) {
+  .select-wrap select,
+  .select-wrap select::picker(select) {
+    appearance: base-select;
+  }
+
+  .select-wrap select::picker-icon {
+    display: none;
+  }
+
+  .select-wrap select::picker(select) {
+    background: var(--surface);
+    color: var(--text-primary);
+    border: 1px solid var(--surface-border);
+    border-radius: var(--radius-control);
+    box-shadow: var(--popover-shadow);
+    font: inherit;
+    padding: 3px;
+    margin-block: 3px;
+    max-block-size: 165px;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+
+  .select-wrap option {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-block-size: 29px;
+    padding-inline: 7px;
+    border-radius: calc(var(--radius-control) - 2px);
+    font-size: 11.5px;
+    cursor: pointer;
+  }
+
+  .select-wrap option:hover,
+  .select-wrap option:focus-visible {
+    background: var(--fill-tertiary);
+  }
+
+  .select-wrap option:checked {
+    background: var(--accent-soft);
+    color: var(--accent-text);
+    font-weight: 600;
+  }
+
+  :root[data-style="fluent2"] .select-wrap option:checked {
+    box-shadow: inset 0 -2px var(--accent);
+  }
+
+  :root[data-style="material3"] .select-wrap select::picker(select) {
+    background: var(--surface-output);
+    border-radius: var(--radius-surface);
+  }
+
+  :root[data-style="material3"] .select-wrap option {
+    border-radius: 999px;
+  }
+}
+
 /* Quick Language Chips — wrap neatly with zero scrollbar */
 .chip-strip {
   display: flex;
@@ -964,6 +1010,9 @@ body {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 4px;
+  max-block-size: 124px;
+  overflow-y: auto;
+  scrollbar-width: none;
 }
 .shortcut-card {
   display: flex;
@@ -1023,7 +1072,11 @@ body {
   background: var(--fill-tertiary);
 }
 
-/* Searchable 112-Language Picker Overlay (paginated — zero scrollbar) */
+/* Searchable language picker */
+.popover:has(.picker-overlay:not([hidden])) {
+  min-block-size: 330px;
+}
+
 .picker-overlay {
   position: absolute;
   inset: 0;
@@ -1048,8 +1101,8 @@ body {
 }
 :root[data-style="apple"] .picker-sheet {
   background: var(--glass-bg);
-  backdrop-filter: blur(36px) saturate(210%);
-  -webkit-backdrop-filter: blur(36px) saturate(210%);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
 }
 .picker-head {
   display: flex;
@@ -1092,6 +1145,9 @@ body {
 }
 .picker-list {
   flex: 1;
+  min-block-size: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -1102,6 +1158,7 @@ body {
   justify-content: space-between;
   gap: 8px;
   width: 100%;
+  flex-shrink: 0;
   border: none;
   background: transparent;
   color: var(--text-primary);
@@ -1135,34 +1192,6 @@ body {
   text-align: center;
   padding: 18px 8px;
 }
-.picker-pager {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-top: 4px;
-  border-top: 0.6px solid var(--separator);
-}
-.pager-btn {
-  width: 28px;
-  height: 24px;
-  border: 0.75px solid var(--surface-border);
-  border-radius: var(--radius-control);
-  background: var(--fill-quaternary);
-  color: var(--text-primary);
-  font-size: 14px;
-  line-height: 1;
-  cursor: pointer;
-}
-.pager-btn:disabled {
-  opacity: 0.38;
-  cursor: not-allowed;
-}
-.pager-info {
-  font-size: 11px;
-  color: var(--text-secondary);
-  font-variant-numeric: tabular-nums;
-}
-
 /* ── Translation Surfaces ─────────────────────────────────────── */
 .surface {
   background: var(--surface);
@@ -1198,6 +1227,7 @@ body {
   resize: none;
   min-height: 40px;
   max-height: 112px;
+  scrollbar-width: none;
   user-select: text;
 }
 
@@ -1219,6 +1249,7 @@ body {
   min-height: 34px;
   max-height: 130px;
   overflow-y: auto;
+  scrollbar-width: none;
   white-space: pre-wrap;
   word-break: break-word;
   user-select: text;
@@ -1390,24 +1421,55 @@ kbd {
   color: var(--text-primary);
 }
 
-/* ── Settings View (zero inner scrollbar — window resizes cleanly) ── */
-.settings-scroll {
+/* ── Settings View ─────────────────────────────────────────────── */
+.settings-header {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 5px;
+}
+
+.settings-header h1 {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.settings-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px;
+  padding: 3px;
+  border-radius: var(--radius-control);
+  background: var(--fill-tertiary);
+}
+
+.settings-tabs .segmented-btn {
+  min-height: 28px;
+  padding-inline: 5px;
+  white-space: normal;
+}
+
+.settings-tabs .segmented-btn:hover {
+  background: var(--surface-hover);
+}
+
+.settings-tabs .segmented-btn.is-active {
+  background: var(--seg-thumb);
+  box-shadow: var(--seg-shadow);
+}
+
+:root[data-style="fluent2"] .settings-tabs .segmented-btn.is-active {
+  box-shadow: inset 0 -2px var(--accent);
+}
+
+:root[data-style="material3"] .settings-tabs .segmented-btn.is-active {
+  border-radius: 999px;
+  color: var(--accent-text);
 }
 
 .settings-group {
   display: flex;
   flex-direction: column;
   gap: 3px;
-}
-
-.group-title {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--text-secondary);
-  padding: 0 5px;
 }
 
 .group-card {

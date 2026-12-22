@@ -67,19 +67,12 @@ pub fn save_config(
 ) -> Result<AppConfig, String> {
     new_config.ensure_valid();
 
-    let (old_hotkey, old_replace, old_startup) = {
+    let old_startup = {
         let cfg = state.config.lock().unwrap();
-        (cfg.hotkey.clone(), cfg.replace_hotkey.clone(), cfg.launch_at_startup)
+        cfg.launch_at_startup
     };
 
-    if old_hotkey != new_config.hotkey || old_replace != new_config.replace_hotkey {
-        hotkey::register_hotkeys(
-            &app,
-            &state,
-            &new_config.hotkey,
-            &new_config.replace_hotkey,
-        )?;
-    }
+    hotkey::register_hotkeys(&app, &state, &new_config.hotkey, &new_config.replace_hotkey)?;
 
     if old_startup != new_config.launch_at_startup {
         platform::set_launch_at_startup(new_config.launch_at_startup)?;
@@ -143,8 +136,8 @@ pub fn hide_window(app: AppHandle) {
 }
 
 #[tauri::command]
-pub fn open_settings_view(app: AppHandle) {
-    show_popup_near_cursor(&app, "settings");
+pub fn get_hotkey_error(state: State<'_, Arc<AppState>>) -> Option<String> {
+    state.hotkey_error.lock().unwrap().clone()
 }
 
 #[tauri::command]
@@ -158,5 +151,15 @@ pub fn set_window_height(app: AppHandle, height: f64) {
     if let Some(win) = app.get_webview_window("main") {
         let clamped = height.clamp(200.0, 740.0);
         let _ = win.set_size(LogicalSize::new(384.0, clamped));
+        if let (Ok(Some(monitor)), Ok(position)) = (win.current_monitor(), win.outer_position()) {
+            let work_area = monitor.work_area();
+            let height_px = (clamped * monitor.scale_factor()).ceil() as i32;
+            let top = work_area.position.y;
+            let bottom = top + work_area.size.height as i32;
+            let y = position.y.clamp(top, (bottom - height_px).max(top));
+            if y != position.y {
+                let _ = win.set_position(PhysicalPosition::new(position.x, y));
+            }
+        }
     }
 }

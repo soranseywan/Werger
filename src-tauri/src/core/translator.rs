@@ -144,7 +144,11 @@ impl TranslatorEngine {
             ProviderKind::GoogleFree => "google_free",
             ProviderKind::Gemini => "gemini",
             ProviderKind::OpenaiCompatible => "openai_compatible",
+            ProviderKind::Openrouter => "openrouter",
         };
+        let router_cache_key = (cfg.provider == ProviderKind::Openrouter)
+            .then(|| format!("{provider_key}:{}", cfg.openrouter_model.trim()));
+        let cache_provider_key = router_cache_key.as_deref().unwrap_or(provider_key);
 
         let manual_target = req.target_lang != "auto" && !req.target_lang.trim().is_empty();
         let source_param = if req.source_lang.trim().is_empty() {
@@ -155,7 +159,7 @@ impl TranslatorEngine {
 
         if manual_target {
             let target = normalize_lang_code(&req.target_lang);
-            let cache_key = TranslationCache::make_key(provider_key, &source_param, &target, &tone_key, text);
+            let cache_key = TranslationCache::make_key(cache_provider_key, &source_param, &target, &tone_key, text);
             if let Some(hit) = self.cache.lock().await.get(&cache_key) {
                 let mode = if normalize_lang_code(&hit.detected_source_lang) == normalize_lang_code(&cfg.native_lang)
                     && target != normalize_lang_code(&cfg.native_lang)
@@ -202,9 +206,10 @@ impl TranslatorEngine {
         // Smart Dual-Mode:
         // Step 1: Predict target locally in <1µs for a single round-trip in ~95%+ of cases.
         let (provisional_target, provisional_mode) = Self::choose_provisional_target(text, cfg);
-        let cache_key = TranslationCache::make_key(provider_key, "auto", &provisional_target, &tone_key, text);
+        let cache_key = TranslationCache::make_key(cache_provider_key, "auto", &provisional_target, &tone_key, text);
 
-        let (mut raw, mut from_cache) = match self.cache.lock().await.get(&cache_key) {
+        let cached = self.cache.lock().await.get(&cache_key);
+        let (mut raw, mut from_cache) = match cached {
             Some(hit) => (
                 RawTranslation {
                     translated_text: hit.translated_text,
@@ -234,8 +239,9 @@ impl TranslatorEngine {
 
         let final_target = if expected_target != provisional_target && detected != "auto" {
             // Heuristic disagreed (e.g., Arabic text or mixed sentence) -> re-translate cleanly.
-            let retry_key = TranslationCache::make_key(provider_key, &detected, &expected_target, &tone_key, text);
-            if let Some(hit) = self.cache.lock().await.get(&retry_key) {
+            let retry_key = TranslationCache::make_key(cache_provider_key, &detected, &expected_target, &tone_key, text);
+            let cached = self.cache.lock().await.get(&retry_key);
+            if let Some(hit) = cached {
                 raw = RawTranslation {
                     translated_text: hit.translated_text,
                     detected_source_lang: hit.detected_source_lang,
@@ -289,7 +295,7 @@ impl TranslatorEngine {
         match cfg.provider {
             ProviderKind::GoogleFree => self.translate_google_free(text, source_lang, target_lang).await,
             ProviderKind::Gemini => self.translate_gemini(text, source_lang, target_lang, tone, cfg).await,
-            ProviderKind::OpenaiCompatible => {
+            ProviderKind::OpenaiCompatible | ProviderKind::Openrouter => {
                 self.translate_openai_compat(text, source_lang, target_lang, tone, cfg)
                     .await
             }
@@ -311,7 +317,7 @@ impl TranslatorEngine {
         let chrome_ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
         let mut last_status = 0u16;
-        let mut last_msg = String::new();
+        let mut was_rate_limited = false;
 
         // 1. Primary: Google Translate POST client=at&dj=1 (clean JSON, handles long text, resilient to 429)
         let post_body = format!(
@@ -338,11 +344,9 @@ impl TranslatorEngine {
             }
             Ok(resp) => {
                 last_status = resp.status().as_u16();
-                last_msg = "rate limited".to_string();
+                was_rate_limited |= last_status == 429 || last_status == 302;
             }
-            Err(e) => {
-                last_msg = e.to_string();
-            }
+            Err(_) => {}
         }
 
         // 2. Fallback endpoints (client=it, client=at GET, client=gtx GET)
@@ -387,11 +391,9 @@ impl TranslatorEngine {
                 }
                 Ok(resp) => {
                     last_status = resp.status().as_u16();
-                    last_msg = resp.text().await.unwrap_or_default().chars().take(120).collect();
+                    was_rate_limited |= last_status == 429 || last_status == 302;
                 }
-                Err(e) => {
-                    last_msg = e.to_string();
-                }
+                Err(_) => {}
             }
         }
 
@@ -414,21 +416,18 @@ impl TranslatorEngine {
             }
         }
 
-        if last_status == 429 || last_status == 302 {
+        if was_rate_limited {
             return Err(TranslateError::Api {
                 status: 429,
                 message: "محدودیت موقت سرویس رایگان گوگل (429). چند ثانیه صبر کنید یا در تنظیمات کلید رایگان Gemini/Groq را وارد کنید.".to_string(),
             });
         }
 
-        Err(TranslateError::Api {
-            status: last_status,
-            message: if last_msg.is_empty() {
-                "پاسخ معتبری از سرویس ترجمه دریافت نشد.".to_string()
-            } else {
-                last_msg
-            },
-        })
+        let message = "پاسخ معتبری از سرویس ترجمه دریافت نشد.".to_string();
+        if last_status == 0 {
+            return Err(TranslateError::Parse(message));
+        }
+        Err(TranslateError::Api { status: last_status, message })
     }
 
     /// Google Gemini API (e.g. `gemini-2.5-flash-lite`) — ultra-high accuracy for Persian & Kurdish.
@@ -502,18 +501,28 @@ impl TranslatorEngine {
         tone: &TranslationTone,
         cfg: &AppConfig,
     ) -> Result<RawTranslation, TranslateError> {
-        let base = cfg.openai_base_url.trim().trim_end_matches('/');
+        let (base, key, model, default_model) = if cfg.provider == ProviderKind::Openrouter {
+            (
+                "https://openrouter.ai/api/v1",
+                cfg.openrouter_api_key.trim(),
+                cfg.openrouter_model.trim(),
+                "openrouter/auto",
+            )
+        } else {
+            (
+                cfg.openai_base_url.trim().trim_end_matches('/'),
+                cfg.openai_api_key.trim(),
+                cfg.openai_model.trim(),
+                "llama-3.3-70b-versatile",
+            )
+        };
         let is_local = base.contains("localhost") || base.contains("127.0.0.1");
-        if cfg.openai_api_key.trim().is_empty() && !is_local {
+        if key.is_empty() && !is_local {
             return Err(TranslateError::MissingApiKey);
         }
 
         let url = format!("{base}/chat/completions");
-        let model = if cfg.openai_model.trim().is_empty() {
-            "llama-3.3-70b-versatile"
-        } else {
-            cfg.openai_model.trim()
-        };
+        let model = if model.is_empty() { default_model } else { model };
 
         let system_prompt = build_ai_prompt(source_lang, target_lang, tone);
         let payload = json!({
@@ -526,8 +535,8 @@ impl TranslatorEngine {
         });
 
         let mut req = self.http.post(&url).json(&payload);
-        if !cfg.openai_api_key.trim().is_empty() {
-            req = req.bearer_auth(cfg.openai_api_key.trim());
+        if !key.is_empty() {
+            req = req.bearer_auth(key);
         }
 
         let resp = req.send().await?;
@@ -701,6 +710,73 @@ pub fn parse_ai_json_response(raw: &str, fallback_source: &str) -> Result<RawTra
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn openrouter_requires_its_own_key() {
+        let config = AppConfig {
+            provider: ProviderKind::Openrouter,
+            openai_api_key: "other-provider-key".to_string(),
+            ..AppConfig::default()
+        };
+        let request = TranslateRequest {
+            text: "Hello".to_string(),
+            source_lang: "en".to_string(),
+            target_lang: "fa".to_string(),
+            tone: None,
+        };
+        let result = TranslatorEngine::new().translate(request, &config).await;
+        assert!(matches!(result, Err(TranslateError::MissingApiKey)));
+    }
+
+    #[tokio::test]
+    async fn smart_cache_miss_returns_and_reuses_translation() {
+        use std::io::{BufRead, BufReader, Read, Write};
+        use std::net::TcpListener;
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = std::thread::spawn(move || {
+            let (mut connection, _) = listener.accept().unwrap();
+            let mut reader = BufReader::new(&mut connection);
+            let mut length = 0;
+            loop {
+                let mut header = String::new();
+                if reader.read_line(&mut header).unwrap() == 0 || header == "\r\n" {
+                    break;
+                }
+                if let Some(length_header) = header.to_ascii_lowercase().strip_prefix("content-length:") {
+                    length = length_header.trim().parse().unwrap();
+                }
+            }
+            reader.read_exact(&mut vec![0; length]).unwrap();
+            let body = json!({
+                "choices": [{ "message": { "content": "{\"detected_lang\":\"fa\",\"translation\":\"Hello\"}" } }]
+            }).to_string();
+            write!(connection, "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).unwrap();
+        });
+
+        let config = AppConfig {
+            provider: ProviderKind::OpenaiCompatible,
+            openai_base_url: format!("http://{address}"),
+            native_lang: "fa".to_string(),
+            target_lang: "en".to_string(),
+            ..AppConfig::default()
+        };
+        let request = TranslateRequest {
+            text: "سلام خوبی؟".to_string(),
+            source_lang: "auto".to_string(),
+            target_lang: "auto".to_string(),
+            tone: None,
+        };
+        let engine = TranslatorEngine::new();
+        let first = tokio::time::timeout(Duration::from_secs(3), engine.translate(request.clone(), &config))
+            .await.expect("cache miss must complete").unwrap();
+        assert_eq!(first.translated_text, "Hello");
+        assert!(!first.from_cache);
+        server.join().unwrap();
+        let second = engine.translate(request, &config).await.unwrap();
+        assert!(second.from_cache);
+    }
 
     #[test]
     fn parses_google_dj_json_response() {

@@ -8,6 +8,7 @@ pub enum ProviderKind {
     GoogleFree,
     Gemini,
     OpenaiCompatible,
+    Openrouter,
 }
 
 impl Default for ProviderKind {
@@ -88,6 +89,9 @@ pub struct AppConfig {
     pub openai_api_key: String,
     pub openai_model: String,
 
+    pub openrouter_api_key: String,
+    pub openrouter_model: String,
+
     /// UI theme: "system" | "light" | "dark".
     pub theme: String,
 
@@ -128,9 +132,11 @@ impl Default for AppConfig {
             openai_base_url: "https://api.groq.com/openai/v1".to_string(),
             openai_api_key: String::new(),
             openai_model: "llama-3.3-70b-versatile".to_string(),
+            openrouter_api_key: String::new(),
+            openrouter_model: "openrouter/auto".to_string(),
             theme: "system".to_string(),
             ui_style: "apple".to_string(),
-            ui_lang: "fa".to_string(),
+            ui_lang: "en".to_string(),
             auto_hide_on_blur: true,
             launch_at_startup: false,
             pinned_langs: vec![
@@ -193,11 +199,14 @@ impl AppConfig {
         if self.openai_base_url.trim().is_empty() {
             self.openai_base_url = "https://api.groq.com/openai/v1".to_string();
         }
+        if self.openrouter_model.trim().is_empty() {
+            self.openrouter_model = "openrouter/auto".to_string();
+        }
         if !matches!(self.ui_style.as_str(), "apple" | "fluent2" | "material3") {
             self.ui_style = "apple".to_string();
         }
         if !matches!(self.ui_lang.as_str(), "fa" | "en" | "ckb" | "ku") {
-            self.ui_lang = "fa".to_string();
+            self.ui_lang = "en".to_string();
         }
     }
 }

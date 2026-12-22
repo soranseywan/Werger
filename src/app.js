@@ -1,7 +1,7 @@
 /* ═══════════════════════════════════════════════════════════════
    Werger — Frontend Controller
    • 4-language UI i18n (fa, en, ckb, ku) with live RTL/LTR flip
-   • Searchable paginated picker for all 112+ languages (zero scrollbar)
+   • Searchable language picker
    • Customizable per-language quick shortcuts (Alt+1, Alt+2, ...)
    • 3 switchable design styles (Apple HIG / Fluent 2 / Material 3)
    ═══════════════════════════════════════════════════════════════ */
@@ -16,8 +16,8 @@
     : async () => () => {};
 
   const I18N = window.WERGER_I18N || {};
-  const LOCALES = window.WERGER_LOCALES || [{ code: "fa", label: "فارسی", dir: "rtl" }];
-  const PAGE_SIZE = 7;
+  const DEFAULT_UI_LANG = "en";
+  const LOCALES = window.WERGER_LOCALES || [{ code: "en", label: "English", dir: "ltr" }];
 
   const DEFAULT_LANG_SHORTCUTS = [
     { code: "en", shortcut: "Alt+1" },
@@ -30,6 +30,7 @@
     languages: [],
     config: null,
     activeTab: "translate",
+    quickSettings: false,
     manualSource: "auto", // "auto" or ISO code
     manualTarget: null,   // null => smart dual-mode
     detectedSource: null,
@@ -41,25 +42,24 @@
     recordingShortcutIdx: null, // index in draftLangShortcuts
     selectedProvider: "google_free",
     selectedStyle: "apple",
-    uiLang: "fa",
+    uiLang: DEFAULT_UI_LANG,
     draftNativeLang: "fa",
-    draftTargetLang: "en",
     draftLangShortcuts: [],
     // Searchable picker state
-    pickerMode: null, // "source" | "target" | "cfg_native" | "cfg_target" | "add_shortcut"
-    pickerPage: 0,
+    pickerMode: null, // "source" | "target" | "cfg_native" | "add_shortcut"
     pickerFocusIdx: 0,
     pickerMatches: [],
   };
 
   const el = {
     popover: document.getElementById("popover"),
-    segmented: document.querySelector(".topbar .segmented"),
-    tabTranslate: document.getElementById("tabTranslate"),
-    tabSettings: document.getElementById("tabSettings"),
     viewTranslate: document.getElementById("viewTranslate"),
     viewSettings: document.getElementById("viewSettings"),
+    settingsTabs: document.getElementById("settingsTabs"),
+    settingsTitle: document.getElementById("settingsTitle"),
+    hotkeyStatus: document.getElementById("hotkeyStatus"),
     btnClose: document.getElementById("btnClose"),
+    btnQuickSettings: document.getElementById("btnQuickSettings"),
 
     sourceLangBtn: document.getElementById("sourceLangBtn"),
     sourceLangLabel: document.getElementById("sourceLangLabel"),
@@ -88,8 +88,6 @@
     cfgLaunchStartup: document.getElementById("cfgLaunchStartup"),
     cfgNativeLangBtn: document.getElementById("cfgNativeLangBtn"),
     cfgNativeLangLabel: document.getElementById("cfgNativeLangLabel"),
-    cfgTargetLangBtn: document.getElementById("cfgTargetLangBtn"),
-    cfgTargetLangLabel: document.getElementById("cfgTargetLangLabel"),
     btnAddLangShortcut: document.getElementById("btnAddLangShortcut"),
     langShortcutsList: document.getElementById("langShortcutsList"),
     cfgHotkey: document.getElementById("cfgHotkey"),
@@ -102,6 +100,9 @@
     googleInfo: document.getElementById("googleInfo"),
     geminiFields: document.getElementById("geminiFields"),
     openaiFields: document.getElementById("openaiFields"),
+    openrouterFields: document.getElementById("openrouterFields"),
+    cfgOpenrouterKey: document.getElementById("cfgOpenrouterKey"),
+    cfgOpenrouterModel: document.getElementById("cfgOpenrouterModel"),
     toneRow: document.getElementById("toneRow"),
     cfgGeminiKey: document.getElementById("cfgGeminiKey"),
     cfgGeminiModel: document.getElementById("cfgGeminiModel"),
@@ -120,9 +121,6 @@
     langSearchInput: document.getElementById("langSearchInput"),
     langPickerList: document.getElementById("langPickerList"),
     langPickerPager: document.getElementById("langPickerPager"),
-    pickerPrevBtn: document.getElementById("pickerPrevBtn"),
-    pickerNextBtn: document.getElementById("pickerNextBtn"),
-    pickerPageInfo: document.getElementById("pickerPageInfo"),
   };
 
   function tr(key) {
@@ -177,11 +175,12 @@
       const active = btn.dataset.style === normalized;
       btn.classList.toggle("is-active", active);
       btn.setAttribute("aria-checked", String(active));
+      btn.tabIndex = active ? 0 : -1;
     }
   }
 
   function applyUiLang(uiLang) {
-    const code = I18N[uiLang] ? uiLang : "fa";
+    const code = I18N[uiLang] ? uiLang : DEFAULT_UI_LANG;
     state.uiLang = code;
     const dict = I18N[code];
     document.documentElement.lang = code;
@@ -195,16 +194,16 @@
     }
     el.btnClose.setAttribute("aria-label", dict.close);
     el.btnClose.title = `${dict.close} (Esc)`;
+    el.btnQuickSettings.setAttribute("aria-label", dict.quick_settings);
+    el.btnQuickSettings.title = dict.quick_settings;
     el.btnSwap.setAttribute("aria-label", dict.swap_title);
     el.btnSwap.title = dict.swap_title;
-    el.segmented.setAttribute("aria-label", dict.nav_label);
     el.quickLangChips.setAttribute("aria-label", dict.quick_langs_label);
     el.styleSegments.setAttribute("aria-label", dict.style_group_label);
     el.providerSegments.setAttribute("aria-label", dict.grp_engine);
-    el.pickerPrevBtn.setAttribute("aria-label", dict.prev_page);
-    el.pickerNextBtn.setAttribute("aria-label", dict.next_page);
     el.copyLabel.textContent = dict.copy;
     el.langSearchInput.placeholder = dict.search_lang_placeholder;
+    el.langSearchInput.setAttribute("aria-label", dict.search_lang_placeholder);
     el.clearReplaceHotkey.setAttribute("aria-label", dict.clear);
     el.closeLangPicker.setAttribute("aria-label", dict.close);
     el.sourceInput.setAttribute("aria-label", dict.source_aria);
@@ -239,13 +238,13 @@
     const dstName = langDisplayName(state.lastTargetLang || dstCode);
     const arrow = I18N[state.uiLang]?.dir === "rtl" ? "←" : "→";
     if (state.lastMode === "to_native") {
-      el.modeTag.textContent = `${tr("mode_read")} · ${srcName} ${arrow} ${dstName}`;
+      el.modeTag.textContent = `${srcName} ${arrow} ${dstName}`;
       el.modeTag.className = "mode-tag mode-to-native";
     } else if (state.lastMode === "from_native") {
       const autoHint = state.config?.auto_replace_when_native && state.config?.enable_replace_action
         ? ` · ${tr("auto_replace_badge")}`
         : "";
-      el.modeTag.textContent = `${tr("mode_write")} · ${srcName} ${arrow} ${dstName}${autoHint}`;
+      el.modeTag.textContent = `${srcName} ${arrow} ${dstName}${autoHint}`;
       el.modeTag.className = "mode-tag mode-from-native";
     } else {
       el.modeTag.textContent = `${tr("mode_manual")} · ${srcName} ${arrow} ${dstName}`;
@@ -255,8 +254,7 @@
 
   function syncWindowHeight() {
     requestAnimationFrame(() => {
-      const rect = el.popover.getBoundingClientRect();
-      const total = Math.ceil(rect.height + 20);
+      const total = el.popover.offsetHeight + 20;
       invoke("set_window_height", { height: total }).catch(() => {});
     });
   }
@@ -275,7 +273,6 @@
       : tr("smart_auto");
 
     el.cfgNativeLangLabel.textContent = langDisplayName(state.draftNativeLang);
-    el.cfgTargetLangLabel.textContent = langDisplayName(state.draftTargetLang);
   }
 
   function activeShortcuts() {
@@ -335,6 +332,7 @@
 
   // ── Settings Language Shortcuts Manager ────────────────────────
   function renderSettingsShortcuts() {
+    const scrollTop = el.langShortcutsList.scrollTop;
     el.langShortcutsList.innerHTML = "";
     state.draftLangShortcuts.forEach((item, idx) => {
       const card = document.createElement("div");
@@ -373,13 +371,13 @@
       card.append(name, pill, del);
       el.langShortcutsList.appendChild(card);
     });
+    el.langShortcutsList.scrollTop = scrollTop;
   }
 
-  // ── Searchable Paginated Language Picker (Zero Scrollbar!) ─────
+  // ── Searchable Language Picker ────────────────────────────────
   function openLangPicker(mode, triggerEl = null) {
     state.pickerMode = mode;
     state.pickerReturnFocus = triggerEl || document.activeElement;
-    state.pickerPage = 0;
     state.pickerFocusIdx = 0;
     el.langSearchInput.value = "";
 
@@ -387,7 +385,6 @@
       source: tr("pick_source"),
       target: tr("pick_target"),
       cfg_native: tr("pick_native"),
-      cfg_target: tr("pick_write_target"),
       add_shortcut: tr("pick_shortcut_lang"),
     };
     el.langPickerTitle.textContent = titles[mode] || "";
@@ -444,7 +441,6 @@
     if (state.pickerMode === "source") return state.manualSource || "auto";
     if (state.pickerMode === "target") return state.manualTarget || "auto";
     if (state.pickerMode === "cfg_native") return state.draftNativeLang;
-    if (state.pickerMode === "cfg_target") return state.draftTargetLang;
     return "";
   }
 
@@ -458,43 +454,37 @@
     } else if (state.pickerMode === "cfg_native") {
       state.draftNativeLang = code;
       updateLangTriggerLabels();
-    } else if (state.pickerMode === "cfg_target") {
-      state.draftTargetLang = code;
-      updateLangTriggerLabels();
     } else if (state.pickerMode === "add_shortcut") {
       const nextNum = state.draftLangShortcuts.length + 1;
       const defaultKey = nextNum <= 9 ? `Alt+${nextNum}` : "";
       state.draftLangShortcuts.push({ code, shortcut: defaultKey });
       renderSettingsShortcuts();
+      el.langShortcutsList.scrollTop = el.langShortcutsList.scrollHeight;
     }
     closeLangPicker();
   }
 
   function renderPickerList() {
     state.pickerMatches = buildPickerCandidates();
-    const totalPages = Math.max(1, Math.ceil(state.pickerMatches.length / PAGE_SIZE));
-    if (state.pickerPage >= totalPages) state.pickerPage = totalPages - 1;
-    if (state.pickerPage < 0) state.pickerPage = 0;
-
-    const start = state.pickerPage * PAGE_SIZE;
-    const pageItems = state.pickerMatches.slice(start, start + PAGE_SIZE);
-    if (state.pickerFocusIdx >= pageItems.length) state.pickerFocusIdx = Math.max(0, pageItems.length - 1);
-
     const selected = currentPickerSelection();
     el.langPickerList.innerHTML = "";
+    el.langPickerList.scrollTop = 0;
+    el.langSearchInput.removeAttribute("aria-activedescendant");
 
-    if (pageItems.length === 0) {
+    if (state.pickerMatches.length === 0) {
       const empty = document.createElement("div");
       empty.className = "picker-empty";
       empty.textContent = tr("no_lang_found");
       el.langPickerList.appendChild(empty);
     } else {
-      pageItems.forEach((item, idx) => {
+      state.pickerMatches.forEach((item, idx) => {
         const btn = document.createElement("button");
         btn.type = "button";
+        btn.tabIndex = -1;
+        btn.id = `language-option-${idx}`;
         btn.setAttribute("role", "option");
         btn.setAttribute("aria-selected", String(item.code === selected));
-        btn.className = `picker-item${item.code === selected ? " is-selected" : ""}${idx === state.pickerFocusIdx ? " is-focused" : ""}`;
+        btn.className = `picker-item${item.code === selected ? " is-selected" : ""}`;
 
         const lbl = document.createElement("span");
         lbl.textContent = item.label;
@@ -506,30 +496,58 @@
         btn.addEventListener("click", () => applyPickerSelection(item.code));
         el.langPickerList.appendChild(btn);
       });
+      focusPickerOption(0);
     }
+  }
 
-    el.pickerPageInfo.textContent = `${state.pickerPage + 1} / ${totalPages}`;
-    el.pickerPrevBtn.disabled = state.pickerPage === 0;
-    el.pickerNextBtn.disabled = state.pickerPage >= totalPages - 1;
+  function focusPickerOption(index) {
+    const option = el.langPickerList.children[index];
+    el.langPickerList.querySelector(".is-focused")?.classList.remove("is-focused");
+    state.pickerFocusIdx = index;
+    option.classList.add("is-focused");
+    el.langSearchInput.setAttribute("aria-activedescendant", option.id);
+    option.scrollIntoView({ block: "nearest" });
   }
 
   // ── Tabs & Translation Core ────────────────────────────────────
+  function selectSettingsTab(selected) {
+    stopRecording();
+    for (const tab of el.settingsTabs.querySelectorAll('[role="tab"]')) {
+      const active = tab === selected;
+      tab.classList.toggle("is-active", active);
+      tab.setAttribute("aria-selected", String(active));
+      tab.tabIndex = active ? 0 : -1;
+      document.getElementById(tab.getAttribute("aria-controls")).hidden = !active;
+    }
+    document.body.scrollTop = 0;
+    selected.focus();
+    syncWindowHeight();
+  }
+
   function switchTab(tab) {
-    state.activeTab = tab;
-    const isSettings = tab === "settings";
-    el.tabTranslate.classList.toggle("is-active", !isSettings);
-    el.tabSettings.classList.toggle("is-active", isSettings);
-    el.tabTranslate.setAttribute("aria-selected", String(!isSettings));
-    el.tabSettings.setAttribute("aria-selected", String(isSettings));
-    el.segmented.classList.toggle("at-settings", isSettings);
+    if (state.pickerMode) closeLangPicker();
+    stopRecording();
+    const isSettings = tab !== "translate";
+    state.activeTab = isSettings ? "settings" : "translate";
+    state.quickSettings = tab === "quick";
+    el.btnQuickSettings.hidden = isSettings && !state.quickSettings;
+    el.btnQuickSettings.setAttribute("aria-expanded", String(state.quickSettings));
 
     el.viewTranslate.hidden = isSettings;
     el.viewSettings.hidden = !isSettings;
     el.viewTranslate.classList.toggle("is-active", !isSettings);
     el.viewSettings.classList.toggle("is-active", isSettings);
+    document.body.scrollTop = 0;
 
     if (isSettings) {
       fillSettingsForm();
+      const titleKey = state.quickSettings ? "quick_settings" : "tab_settings";
+      el.settingsTitle.dataset.i18n = titleKey;
+      el.settingsTitle.textContent = tr(titleKey);
+      for (const button of el.settingsTabs.querySelectorAll('[role="tab"]')) {
+        button.hidden = state.quickSettings && !button.hasAttribute("data-quick");
+      }
+      selectSettingsTab(el.settingsTabs.querySelector('[role="tab"]:not([hidden])'));
     } else {
       renderQuickChips();
       setTimeout(() => el.sourceInput.focus(), 20);
@@ -551,8 +569,9 @@
 
     el.outputSurface.classList.remove("is-loading");
     el.errorCaption.hidden = true;
-    el.outputText.textContent = res.translated_text;
     el.outputText.setAttribute("dir", isRtlLang(res.target_lang) ? "rtl" : "ltr");
+    el.outputText.textContent = res.translated_text;
+    el.outputText.scrollTop = 0;
 
     updateLangTriggerLabels();
     el.sourceLangBtn.classList.toggle(
@@ -565,10 +584,11 @@
     const providerLabel =
       res.provider === "gemini" ? tr("provider_gemini")
         : res.provider === "openai_compatible" ? tr("provider_ai")
-          : tr("provider_google");
+          : res.provider === "google_free" ? tr("provider_google")
+            : res.provider === "openrouter" ? "OpenRouter" : "";
     el.metaCaption.textContent = res.from_cache
       ? `${tr("err_cache")} · <1ms`
-      : `${providerLabel} · ${res.latency_ms}ms`;
+      : providerLabel ? `${providerLabel} · ${res.latency_ms}ms` : "";
 
     el.btnCopy.disabled = false;
     updateReplaceButtonVisibility();
@@ -668,10 +688,12 @@
       const active = btn.dataset.provider === provider;
       btn.classList.toggle("is-active", active);
       btn.setAttribute("aria-checked", String(active));
+      btn.tabIndex = active ? 0 : -1;
     }
     el.googleInfo.hidden = provider !== "google_free";
     el.geminiFields.hidden = provider !== "gemini";
     el.openaiFields.hidden = provider !== "openai_compatible";
+    el.openrouterFields.hidden = provider !== "openrouter";
     el.toneRow.hidden = provider === "google_free";
     syncWindowHeight();
   }
@@ -680,17 +702,18 @@
     const cfg = state.config;
     if (!cfg) return;
     state.draftNativeLang = cfg.native_lang || "fa";
-    state.draftTargetLang = cfg.target_lang || "en";
     state.draftLangShortcuts = (cfg.lang_shortcuts?.length ? cfg.lang_shortcuts : DEFAULT_LANG_SHORTCUTS)
       .map((s) => ({ ...s }));
 
-    el.cfgUiLang.value = cfg.ui_lang || "fa";
+    el.cfgUiLang.value = cfg.ui_lang || DEFAULT_UI_LANG;
     el.cfgTheme.value = cfg.theme || "system";
     applyStyle(cfg.ui_style || "apple");
     el.cfgAutoHide.checked = Boolean(cfg.auto_hide_on_blur);
     el.cfgLaunchStartup.checked = Boolean(cfg.launch_at_startup);
     el.cfgHotkey.textContent = cfg.hotkey || tr("not_set");
     el.cfgReplaceHotkey.textContent = cfg.replace_hotkey || tr("not_set");
+    delete el.cfgHotkey.dataset.value;
+    delete el.cfgReplaceHotkey.dataset.value;
     el.cfgEnableReplace.checked = Boolean(cfg.enable_replace_action);
     el.cfgAutoReplace.checked = Boolean(cfg.auto_replace_when_native);
     el.cfgAutoReplace.disabled = !cfg.enable_replace_action;
@@ -700,19 +723,25 @@
     el.cfgOpenaiUrl.value = cfg.openai_base_url || "https://api.groq.com/openai/v1";
     el.cfgOpenaiKey.value = cfg.openai_api_key || "";
     el.cfgOpenaiModel.value = cfg.openai_model || "llama-3.3-70b-versatile";
+    el.cfgOpenrouterKey.value = cfg.openrouter_api_key || "";
+    el.cfgOpenrouterModel.value = cfg.openrouter_model || "openrouter/auto";
     el.cfgTone.value = cfg.tone || "natural";
     el.saveStatus.textContent = "";
     el.saveStatus.classList.remove("is-error");
     updateLangTriggerLabels();
     renderSettingsShortcuts();
     updateProviderUI(cfg.provider || "google_free");
+    invoke("get_hotkey_error").then((error) => {
+      el.hotkeyStatus.hidden = !error;
+      el.hotkeyStatus.textContent = error ? `${tr("grp_hotkeys")} · ${error}` : "";
+      syncWindowHeight();
+    }).catch(() => {});
   }
 
   async function saveSettings() {
     const nextCfg = {
       ...state.config,
       native_lang: state.draftNativeLang,
-      target_lang: state.draftTargetLang,
       lang_shortcuts: state.draftLangShortcuts.map((s) => ({ ...s })),
       pinned_langs: state.draftLangShortcuts.map((s) => s.code),
       hotkey: el.cfgHotkey.dataset.value ?? state.config.hotkey,
@@ -727,9 +756,11 @@
       openai_base_url: el.cfgOpenaiUrl.value.trim() || "https://api.groq.com/openai/v1",
       openai_api_key: el.cfgOpenaiKey.value.trim(),
       openai_model: el.cfgOpenaiModel.value.trim() || "llama-3.3-70b-versatile",
+      openrouter_api_key: el.cfgOpenrouterKey.value.trim(),
+      openrouter_model: el.cfgOpenrouterModel.value.trim() || "openrouter/auto",
       theme: el.cfgTheme.value,
       ui_style: state.selectedStyle || "apple",
-      ui_lang: el.cfgUiLang.value || "fa",
+      ui_lang: el.cfgUiLang.value || DEFAULT_UI_LANG,
       auto_hide_on_blur: el.cfgAutoHide.checked,
       launch_at_startup: Boolean(el.cfgLaunchStartup.checked),
     };
@@ -737,6 +768,7 @@
     try {
       const saved = await invoke("save_config", { newConfig: nextCfg });
       state.config = saved;
+      el.hotkeyStatus.hidden = true;
       applyTheme(saved.theme);
       applyStyle(saved.ui_style);
       applyUiLang(saved.ui_lang);
@@ -797,44 +829,38 @@
 
   // ── Event Binding ──────────────────────────────────────────────
   function bindEvents() {
-    el.tabTranslate.addEventListener("click", () => switchTab("translate"));
-    el.tabSettings.addEventListener("click", () => switchTab("settings"));
     el.btnClose.addEventListener("click", () => invoke("hide_window").catch(() => {}));
+    el.btnQuickSettings.addEventListener("click", () => {
+      switchTab(state.quickSettings ? "translate" : "quick");
+    });
 
-    el.segmented.addEventListener("keydown", (e) => {
-      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-        e.preventDefault();
-        const next = state.activeTab === "translate" ? "settings" : "translate";
-        switchTab(next);
-        (next === "settings" ? el.tabSettings : el.tabTranslate).focus();
-      }
+    const settingsTabs = Array.from(el.settingsTabs.querySelectorAll('[role="tab"]'));
+    for (const tab of settingsTabs) {
+      tab.addEventListener("click", () => selectSettingsTab(tab));
+    }
+    el.settingsTabs.addEventListener("keydown", (event) => {
+      const visibleTabs = settingsTabs.filter((tab) => !tab.hidden);
+      const index = visibleTabs.indexOf(event.target);
+      if (index < 0) return;
+      const previous = document.dir === "rtl" ? "ArrowRight" : "ArrowLeft";
+      const next = document.dir === "rtl" ? "ArrowLeft" : "ArrowRight";
+      const offsets = { [previous]: -1, [next]: 1, Home: -index, End: visibleTabs.length - 1 - index };
+      if (!Object.hasOwn(offsets, event.key)) return;
+      event.preventDefault();
+      const target = (index + offsets[event.key] + visibleTabs.length) % visibleTabs.length;
+      selectSettingsTab(visibleTabs[target]);
     });
 
     // Searchable pickers (passing invoker for focus return)
     el.sourceLangBtn.addEventListener("click", () => openLangPicker("source", el.sourceLangBtn));
     el.targetLangBtn.addEventListener("click", () => openLangPicker("target", el.targetLangBtn));
     el.cfgNativeLangBtn.addEventListener("click", () => openLangPicker("cfg_native", el.cfgNativeLangBtn));
-    el.cfgTargetLangBtn.addEventListener("click", () => openLangPicker("cfg_target", el.cfgTargetLangBtn));
     el.btnAddLangShortcut.addEventListener("click", () => openLangPicker("add_shortcut", el.btnAddLangShortcut));
     el.closeLangPicker.addEventListener("click", closeLangPicker);
     el.langPickerOverlay.addEventListener("click", (e) => {
       if (e.target === el.langPickerOverlay) closeLangPicker();
     });
-    el.langSearchInput.addEventListener("input", () => {
-      state.pickerPage = 0;
-      state.pickerFocusIdx = 0;
-      renderPickerList();
-    });
-    el.pickerPrevBtn.addEventListener("click", () => {
-      state.pickerPage--;
-      state.pickerFocusIdx = 0;
-      renderPickerList();
-    });
-    el.pickerNextBtn.addEventListener("click", () => {
-      state.pickerPage++;
-      state.pickerFocusIdx = 0;
-      renderPickerList();
-    });
+    el.langSearchInput.addEventListener("input", renderPickerList);
 
     el.sourceInput.addEventListener("input", () => triggerTranslate(false));
     el.sourceInput.addEventListener("keydown", (e) => {
@@ -897,6 +923,17 @@
     for (const btn of el.providerSegments.querySelectorAll(".segmented-btn")) {
       btn.addEventListener("click", () => updateProviderUI(btn.dataset.provider));
     }
+    el.providerSegments.addEventListener("keydown", (event) => {
+      if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
+      event.preventDefault();
+      const buttons = Array.from(el.providerSegments.querySelectorAll("button"));
+      const index = buttons.indexOf(document.activeElement);
+      const forward = event.key === "ArrowDown" ||
+        event.key === (document.dir === "rtl" ? "ArrowLeft" : "ArrowRight");
+      const next = buttons[(index + (forward ? 1 : -1) + buttons.length) % buttons.length];
+      updateProviderUI(next.dataset.provider);
+      next.focus();
+    });
 
     el.cfgHotkey.addEventListener("click", () => startRecording(el.cfgHotkey));
     el.cfgReplaceHotkey.addEventListener("click", () => startRecording(el.cfgReplaceHotkey));
@@ -954,7 +991,7 @@
       if (!el.langPickerOverlay.hidden) {
         if (e.key === "Tab") {
           const focusables = Array.from(
-            el.langPickerOverlay.querySelectorAll("button:not(:disabled), input:not(:disabled)")
+            el.langPickerOverlay.querySelectorAll("button:not(:disabled):not([tabindex='-1']), input:not(:disabled)")
           ).filter((n) => n.offsetParent !== null);
           if (focusables.length > 0) {
             const first = focusables[0];
@@ -972,26 +1009,15 @@
           closeLangPicker();
           return;
         }
-        const totalPages = Math.max(1, Math.ceil(state.pickerMatches.length / PAGE_SIZE));
-        const pageLen = Math.min(PAGE_SIZE, state.pickerMatches.length - state.pickerPage * PAGE_SIZE);
-        if (e.key === "ArrowDown" && pageLen > 0) {
+        const count = state.pickerMatches.length;
+        if (e.target !== el.langSearchInput || !count) return;
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
           e.preventDefault();
-          state.pickerFocusIdx = (state.pickerFocusIdx + 1) % pageLen;
-          renderPickerList();
-        } else if (e.key === "ArrowUp" && pageLen > 0) {
+          const step = e.key === "ArrowDown" ? 1 : -1;
+          focusPickerOption(Math.max(0, Math.min(state.pickerFocusIdx + step, count - 1)));
+        } else if (e.key === "Enter") {
           e.preventDefault();
-          state.pickerFocusIdx = (state.pickerFocusIdx - 1 + pageLen) % pageLen;
-          renderPickerList();
-        } else if (e.key === "PageDown" && state.pickerPage < totalPages - 1) {
-          e.preventDefault();
-          state.pickerPage++; state.pickerFocusIdx = 0; renderPickerList();
-        } else if (e.key === "PageUp" && state.pickerPage > 0) {
-          e.preventDefault();
-          state.pickerPage--; state.pickerFocusIdx = 0; renderPickerList();
-        } else if (e.key === "Enter" && pageLen > 0) {
-          e.preventDefault();
-          const chosen = state.pickerMatches[state.pickerPage * PAGE_SIZE + state.pickerFocusIdx];
-          if (chosen) applyPickerSelection(chosen.code);
+          applyPickerSelection(state.pickerMatches[state.pickerFocusIdx].code);
         }
         return;
       }
@@ -1012,7 +1038,9 @@
       }
 
       if (e.key === "Escape") {
-        invoke("hide_window").catch(() => {});
+        if (e.target instanceof HTMLSelectElement) return;
+        if (state.quickSettings) switchTab("translate");
+        else invoke("hide_window").catch(() => {});
       } else if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && state.activeTab === "translate") {
         e.preventDefault();
         if (state.config?.enable_replace_action && state.lastTranslation) doReplace();
@@ -1049,7 +1077,7 @@
         tone: "natural",
         theme: "system",
         ui_style: "apple",
-        ui_lang: "fa",
+        ui_lang: DEFAULT_UI_LANG,
         auto_hide_on_blur: true,
         launch_at_startup: false,
         lang_shortcuts: DEFAULT_LANG_SHORTCUTS,
@@ -1057,7 +1085,6 @@
     }
 
     state.draftNativeLang = state.config.native_lang || "fa";
-    state.draftTargetLang = state.config.target_lang || "en";
     state.draftLangShortcuts = (state.config.lang_shortcuts?.length
       ? state.config.lang_shortcuts
       : DEFAULT_LANG_SHORTCUTS).map((s) => ({ ...s }));
@@ -1065,7 +1092,8 @@
     populateUiLangSelect();
     applyTheme(state.config.theme);
     applyStyle(state.config.ui_style || "apple");
-    applyUiLang(state.config.ui_lang || "fa");
+    applyUiLang(state.config.ui_lang || DEFAULT_UI_LANG);
+    el.popover.hidden = false;
     updateReplaceButtonVisibility();
     syncWindowHeight();
 

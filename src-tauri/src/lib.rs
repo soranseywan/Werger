@@ -31,6 +31,7 @@ pub struct AppState {
     pub paused: AtomicBool,
     pub last_hotkey: Mutex<String>,
     pub last_replace_hotkey: Mutex<String>,
+    pub hotkey_error: Mutex<Option<String>>,
 }
 
 #[cfg(feature = "desktop")]
@@ -48,6 +49,7 @@ pub fn run() {
         paused: AtomicBool::new(false),
         last_hotkey: Mutex::new(String::new()),
         last_replace_hotkey: Mutex::new(String::new()),
+        hotkey_error: Mutex::new(None),
     });
 
     let shortcut_state = Arc::clone(&state);
@@ -120,7 +122,7 @@ pub fn run() {
                         ..
                     } = event
                     {
-                        commands::show_popup_near_cursor(tray.app_handle(), "translate");
+                        commands::show_popup_near_cursor(tray.app_handle(), "settings");
                     }
                 });
 
@@ -146,7 +148,16 @@ pub fn run() {
 
             // Register configured global shortcuts
             let st = app.state::<Arc<AppState>>();
-            let _ = hotkey::register_hotkeys(&handle, &st, &initial_hotkey, &initial_replace_hotkey);
+            if let Err(error) = hotkey::register_hotkeys(&handle, &st, &initial_hotkey, &initial_replace_hotkey) {
+                if !initial_replace_hotkey.is_empty() {
+                    let _ = hotkey::register_hotkeys(&handle, &st, &initial_hotkey, "");
+                }
+                *st.hotkey_error.lock().unwrap() = Some(error);
+            }
+
+            if !std::env::args_os().any(|arg| arg == "--background") {
+                commands::show_popup_near_cursor(&handle, "translate");
+            }
 
             Ok(())
         })
@@ -158,7 +169,7 @@ pub fn run() {
             commands::replace_in_source_app,
             commands::copy_to_clipboard,
             commands::hide_window,
-            commands::open_settings_view,
+            commands::get_hotkey_error,
             commands::clear_cache,
             commands::set_window_height,
         ])

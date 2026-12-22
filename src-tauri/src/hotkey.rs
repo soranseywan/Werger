@@ -17,40 +17,43 @@ pub fn register_hotkeys(
 ) -> Result<(), String> {
     let gs = app.global_shortcut();
 
-    let prev_primary = state.last_hotkey.lock().unwrap().clone();
-    if !prev_primary.is_empty() {
-        if let Ok(sc) = Shortcut::from_str(&prev_primary) {
-            let _ = gs.unregister(sc);
-        }
-    }
-    let prev_replace = state.last_replace_hotkey.lock().unwrap().clone();
-    if !prev_replace.is_empty() {
-        if let Ok(sc) = Shortcut::from_str(&prev_replace) {
-            let _ = gs.unregister(sc);
+    let previous = [
+        state.last_hotkey.lock().unwrap().clone(),
+        state.last_replace_hotkey.lock().unwrap().clone(),
+    ];
+    let previous: Vec<_> = previous.iter().filter_map(|value| value.parse::<Shortcut>().ok()).collect();
+    let primary = primary.trim();
+    let mut replace_only = replace_only.trim();
+    let mut requested = Vec::new();
+    for value in [primary, replace_only].into_iter().filter(|value| !value.is_empty()) {
+        let shortcut = Shortcut::from_str(value).map_err(|error| format!("{value}: {error}"))?;
+        if requested.iter().any(|(_, existing)| *existing == shortcut) {
+            replace_only = "";
+        } else {
+            requested.push((value, shortcut));
         }
     }
 
-    let trimmed_primary = primary.trim();
-    if !trimmed_primary.is_empty() {
-        let sc = Shortcut::from_str(trimmed_primary)
-            .map_err(|e| format!("فرمت شورتکات اصلی نامعتبر است ({trimmed_primary}): {e}"))?;
-        gs.register(sc)
-            .map_err(|e| format!("امکان ثبت شورتکات {trimmed_primary} نیست (شاید برنامه دیگری از آن استفاده می‌کند): {e}"))?;
-        *state.last_hotkey.lock().unwrap() = trimmed_primary.to_string();
-    } else {
-        *state.last_hotkey.lock().unwrap() = String::new();
+    let mut added = Vec::new();
+    for (value, shortcut) in &requested {
+        if !gs.is_registered(*shortcut) {
+            if let Err(error) = gs.register(*shortcut) {
+                for new_shortcut in added {
+                    let _ = gs.unregister(new_shortcut);
+                }
+                return Err(format!("{value}: {error}"));
+            }
+            added.push(*shortcut);
+        }
     }
-
-    let trimmed_replace = replace_only.trim();
-    if !trimmed_replace.is_empty() && !trimmed_replace.eq_ignore_ascii_case(trimmed_primary) {
-        let sc = Shortcut::from_str(trimmed_replace)
-            .map_err(|e| format!("فرمت شورتکات جایگزینی نامعتبر است ({trimmed_replace}): {e}"))?;
-        gs.register(sc)
-            .map_err(|e| format!("امکان ثبت شورتکات {trimmed_replace} نیست: {e}"))?;
-        *state.last_replace_hotkey.lock().unwrap() = trimmed_replace.to_string();
-    } else {
-        *state.last_replace_hotkey.lock().unwrap() = String::new();
+    for shortcut in previous {
+        if !requested.iter().any(|(_, requested)| *requested == shortcut) {
+            let _ = gs.unregister(shortcut);
+        }
     }
+    *state.last_hotkey.lock().unwrap() = primary.to_string();
+    *state.last_replace_hotkey.lock().unwrap() = replace_only.to_string();
+    *state.hotkey_error.lock().unwrap() = None;
 
     Ok(())
 }

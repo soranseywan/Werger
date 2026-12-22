@@ -261,7 +261,7 @@ pub fn set_launch_at_startup(enabled: bool) -> Result<(), String> {
 
     let result = if enabled {
         let exe = std::env::current_exe().map_err(|e| format!("Failed to locate exe: {e}"))?;
-        let quoted = format!("\"{}\"", exe.display());
+        let quoted = format!("\"{}\" --background", exe.display());
         let data: Vec<u16> = OsStr::new(&quoted)
             .encode_wide()
             .chain(std::iter::once(0))
