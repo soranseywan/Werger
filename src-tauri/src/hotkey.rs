@@ -84,6 +84,7 @@ pub fn handle_shortcut_pressed(app: &AppHandle, state: &Arc<AppState>, pressed: 
 
     // Run capture & translation off the shortcut callback thread so OS hook stays responsive.
     tauri::async_runtime::spawn(async move {
+        let _activity = st.translation_activity.read().await;
         let cfg = st.config.lock().unwrap().clone();
         let captured = tauri::async_runtime::spawn_blocking(move || {
             platform::capture_selection(cfg.preserve_clipboard)

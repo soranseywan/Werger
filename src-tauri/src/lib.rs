@@ -6,6 +6,8 @@ mod commands;
 mod hotkey;
 #[cfg(feature = "desktop")]
 mod platform;
+#[cfg(feature = "desktop")]
+mod updates;
 
 #[cfg(feature = "desktop")]
 use crate::core::config::AppConfig;
@@ -29,6 +31,9 @@ pub struct AppState {
     pub saved_hwnd: Mutex<isize>,
     pub saved_clipboard: Mutex<Option<String>>,
     pub paused: AtomicBool,
+    pub initial_view_pending: AtomicBool,
+    pub hold_first_window: AtomicBool,
+    pub translation_activity: tokio::sync::RwLock<()>,
     pub last_hotkey: Mutex<String>,
     pub last_replace_hotkey: Mutex<String>,
     pub hotkey_error: Mutex<Option<String>>,
@@ -47,6 +52,9 @@ pub fn run() {
         saved_hwnd: Mutex::new(0),
         saved_clipboard: Mutex::new(None),
         paused: AtomicBool::new(false),
+        initial_view_pending: AtomicBool::new(true),
+        hold_first_window: AtomicBool::new(false),
+        translation_activity: tokio::sync::RwLock::new(()),
         last_hotkey: Mutex::new(String::new()),
         last_replace_hotkey: Mutex::new(String::new()),
         hotkey_error: Mutex::new(None),
@@ -72,6 +80,9 @@ pub fn run() {
                 })
                 .build(),
         )
+        .manage(updates::Updates::default())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_notification::init())
         .setup(move |app| {
             let handle = app.handle().clone();
 
@@ -86,9 +97,11 @@ pub fn run() {
             let open_item = MenuItem::with_id(app, "open", lbl_open, true, None::<&str>)?;
             let settings_item = MenuItem::with_id(app, "settings", lbl_settings, true, None::<&str>)?;
             let pause_item = MenuItem::with_id(app, "pause", lbl_pause, true, None::<&str>)?;
+            let update_item = MenuItem::with_id(app, "updates", updates::tray_label(&tray_lang), true, None::<&str>)?;
+            app.manage(updates::TrayUpdateItem(update_item.clone()));
             let sep = PredefinedMenuItem::separator(app)?;
             let quit_item = MenuItem::with_id(app, "quit", lbl_quit, true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&open_item, &settings_item, &pause_item, &sep, &quit_item])?;
+            let menu = Menu::with_items(app, &[&open_item, &settings_item, &update_item, &pause_item, &sep, &quit_item])?;
 
             let mut tray_builder = TrayIconBuilder::new()
                 .menu(&menu)
@@ -101,6 +114,9 @@ pub fn run() {
                         }
                         "settings" => {
                             commands::show_popup_near_cursor(app, "settings");
+                        }
+                        "updates" => {
+                            commands::show_popup_near_cursor(app, "updates");
                         }
                         "pause" => {
                             use std::sync::atomic::Ordering;
@@ -139,7 +155,7 @@ pub fn run() {
                     if let tauri::WindowEvent::Focused(false) = event {
                         let st = handle_clone.state::<Arc<AppState>>();
                         let auto_hide = st.config.lock().map(|c| c.auto_hide_on_blur).unwrap_or(true);
-                        if auto_hide {
+                        if auto_hide && !st.hold_first_window.load(std::sync::atomic::Ordering::Relaxed) {
                             let _ = win_clone.hide();
                         }
                     }
@@ -155,14 +171,16 @@ pub fn run() {
                 *st.hotkey_error.lock().unwrap() = Some(error);
             }
 
-            if !std::env::args_os().any(|arg| arg == "--background") {
-                commands::show_popup_near_cursor(&handle, "translate");
-            }
+            updates::start(handle);
 
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            commands::frontend_ready,
             commands::get_config,
+            updates::get_update_status,
+            updates::check_updates,
+            updates::install_update,
             commands::save_config,
             commands::get_languages,
             commands::translate_text,

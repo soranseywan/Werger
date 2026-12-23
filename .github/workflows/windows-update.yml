@@ -1,0 +1,44 @@
+name: Publish signed Windows update
+on:
+  workflow_dispatch:
+    inputs:
+      notes:
+        description: English release notes
+        required: true
+        type: string
+permissions:
+  contents: write
+concurrency:
+  group: werger-windows-release
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      RELEASE_NOTES: ${{ inputs.notes }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build -- --locked
+      - name: Stage and publish private release
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $version = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          $tag = "v$version"
+          $installer = "src-tauri/target/release/bundle/nsis/Werger_${version}_x64-setup.exe"
+          $notes = Join-Path $env:RUNNER_TEMP 'werger-release-notes.md'
+          Set-Content -LiteralPath $notes -Value $env:RELEASE_NOTES -Encoding utf8NoBOM
+          $release = gh api --method POST "repos/$env:GITHUB_REPOSITORY/releases" -f tag_name=$tag -f target_commitish=$env:GITHUB_SHA -f name="Werger $version" -F draft=true -F "body=@$notes" | ConvertFrom-Json
+          gh release upload $tag $installer "$installer.sig"
+          $assetApiUrl = gh api "repos/$env:GITHUB_REPOSITORY/releases/$($release.id)/assets" --jq ".[] | select(.name == `"Werger_${version}_x64-setup.exe`") | .url"
+          ./prepare-update.ps1 -AssetApiUrl $assetApiUrl -Notes $env:RELEASE_NOTES
+          gh release upload $tag update-dist/latest.json
+          gh release edit $tag --draft=false --latest

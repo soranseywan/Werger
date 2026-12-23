@@ -29,6 +29,7 @@
   const state = {
     languages: [],
     config: null,
+    update: { phase: "idle" },
     activeTab: "translate",
     quickSettings: false,
     manualSource: "auto", // "auto" or ISO code
@@ -85,6 +86,15 @@
     cfgUiLang: document.getElementById("cfgUiLang"),
     cfgTheme: document.getElementById("cfgTheme"),
     cfgAutoHide: document.getElementById("cfgAutoHide"),
+    cfgAutoInstallUpdates: document.getElementById("cfgAutoInstallUpdates"),
+    cfgUpdateEndpoint: document.getElementById("cfgUpdateEndpoint"),
+    updateInstalled: document.getElementById("updateInstalled"),
+    updateStatus: document.getElementById("updateStatus"),
+    updateDetails: document.getElementById("updateDetails"),
+    updateNotes: document.getElementById("updateNotes"),
+    btnCheckUpdates: document.getElementById("btnCheckUpdates"),
+    btnInstallUpdate: document.getElementById("btnInstallUpdate"),
+    btnUpdateLater: document.getElementById("btnUpdateLater"),
     cfgLaunchStartup: document.getElementById("cfgLaunchStartup"),
     cfgNativeLangBtn: document.getElementById("cfgNativeLangBtn"),
     cfgNativeLangLabel: document.getElementById("cfgNativeLangLabel"),
@@ -208,6 +218,7 @@
     el.closeLangPicker.setAttribute("aria-label", dict.close);
     el.sourceInput.setAttribute("aria-label", dict.source_aria);
     document.title = dict.app_title;
+    renderUpdateStatus();
 
     if (el.cfgHotkey && !state.config?.hotkey && !el.cfgHotkey.dataset.value) {
       el.cfgHotkey.textContent = dict.not_set;
@@ -547,7 +558,9 @@
       for (const button of el.settingsTabs.querySelectorAll('[role="tab"]')) {
         button.hidden = state.quickSettings && !button.hasAttribute("data-quick");
       }
-      selectSettingsTab(el.settingsTabs.querySelector('[role="tab"]:not([hidden])'));
+      selectSettingsTab(tab === "updates"
+        ? document.getElementById("settingsUpdatesTab")
+        : el.settingsTabs.querySelector('[role="tab"]:not([hidden])'));
     } else {
       renderQuickChips();
       setTimeout(() => el.sourceInput.focus(), 20);
@@ -710,6 +723,8 @@
     applyStyle(cfg.ui_style || "apple");
     el.cfgAutoHide.checked = Boolean(cfg.auto_hide_on_blur);
     el.cfgLaunchStartup.checked = Boolean(cfg.launch_at_startup);
+    el.cfgAutoInstallUpdates.checked = Boolean(cfg.auto_install_updates);
+    el.cfgUpdateEndpoint.value = cfg.update_endpoint || "";
     el.cfgHotkey.textContent = cfg.hotkey || tr("not_set");
     el.cfgReplaceHotkey.textContent = cfg.replace_hotkey || tr("not_set");
     delete el.cfgHotkey.dataset.value;
@@ -763,6 +778,8 @@
       ui_lang: el.cfgUiLang.value || DEFAULT_UI_LANG,
       auto_hide_on_blur: el.cfgAutoHide.checked,
       launch_at_startup: Boolean(el.cfgLaunchStartup.checked),
+      auto_install_updates: el.cfgAutoInstallUpdates.checked,
+      update_endpoint: el.cfgUpdateEndpoint.value.trim(),
     };
 
     try {
@@ -781,7 +798,48 @@
       }, 2200);
     } catch (err) {
       el.saveStatus.classList.add("is-error");
-      el.saveStatus.textContent = typeof err === "string" ? err : String(err);
+      el.saveStatus.textContent = err === "update_invalid_url" ? tr(err) : String(err);
+    }
+  }
+
+
+  function renderUpdateStatus() {
+    const { phase, version, notes, progress } = state.update;
+    const busy = ["checking", "downloading", "installing"].includes(phase);
+    const canInstall = Boolean(version && ["available", "error"].includes(phase));
+    const label = tr("update_" + phase).replace("{version}", version || "");
+    const percent = progress == null ? "" : " " + new Intl.NumberFormat(state.uiLang, { style: "percent" }).format(progress / 100);
+    el.updateStatus.textContent = label + percent;
+    el.updateNotes.textContent = notes || "";
+    el.updateDetails.hidden = !notes;
+    el.btnCheckUpdates.hidden = canInstall;
+    el.btnCheckUpdates.disabled = busy;
+    el.btnInstallUpdate.hidden = !canInstall;
+    el.btnUpdateLater.hidden = !canInstall;
+    if (!el.viewSettings.hidden && !document.getElementById("settingsUpdates").hidden) syncWindowHeight();
+  }
+
+  async function refreshUpdateStatus() {
+    const [version, status] = await invoke("get_update_status");
+    el.updateInstalled.textContent = version;
+    state.update = status;
+    renderUpdateStatus();
+  }
+
+  async function runUpdateAction(command, phase) {
+    if (el.cfgUpdateEndpoint.value.trim() !== (state.config.update_endpoint || "")) {
+      state.update = { ...state.update, phase: "save_source" };
+      renderUpdateStatus();
+      return;
+    }
+    state.update = { ...state.update, phase };
+    renderUpdateStatus();
+    try {
+      await invoke(command);
+      await refreshUpdateStatus();
+    } catch (_) {
+      state.update = { ...state.update, phase: "error" };
+      renderUpdateStatus();
     }
   }
 
@@ -950,6 +1008,9 @@
     });
 
     el.btnSaveSettings.addEventListener("click", saveSettings);
+    el.btnCheckUpdates.addEventListener("click", () => runUpdateAction("check_updates", "checking"));
+    el.btnInstallUpdate.addEventListener("click", () => runUpdateAction("install_update", "downloading"));
+    el.btnUpdateLater.addEventListener("click", () => invoke("hide_window").catch(() => {}));
 
     // Keyboard controller (recording, picker nav, target-language shortcuts, global popup keys)
     document.addEventListener("keydown", (e) => {
@@ -1098,8 +1159,17 @@
     syncWindowHeight();
 
     await listen("open-view", (event) => {
-      switchTab(event.payload === "settings" ? "settings" : "translate");
+      switchTab(["settings", "updates"].includes(event.payload) ? event.payload : "translate");
     });
+
+    await listen("update-status", (event) => {
+      state.update = event.payload;
+      renderUpdateStatus();
+    });
+    if (tauri) {
+      await refreshUpdateStatus();
+      await invoke("frontend_ready");
+    }
 
     await listen("hotkey-triggered", (event) => {
       closeLangPicker();

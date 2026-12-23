@@ -25,7 +25,7 @@ if not exist "node_modules" (
 )
 
 echo [2/2] Compiling optimized Windows binary and installer...
-call npm run build
+powershell.exe -NoProfile -Command "$keyDir = Join-Path $env:LOCALAPPDATA 'WergerSigning'; if (-not $env:TAURI_SIGNING_PRIVATE_KEY -and (Test-Path (Join-Path $keyDir 'updater.key.protected'))) { $env:TAURI_SIGNING_PRIVATE_KEY = Join-Path $keyDir 'updater.key'; $secure = Get-Content -LiteralPath (Join-Path $keyDir 'updater.key.protected') | ConvertTo-SecureString; $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = [System.Net.NetworkCredential]::new('', $secure).Password }; npm.cmd run build; exit $LASTEXITCODE"
 if errorlevel 1 exit /b 1
 
 echo.

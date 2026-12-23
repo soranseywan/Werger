@@ -115,3 +115,11 @@ Mafê kopîkirinê © 2026 **Soran Seywan** ([github.com/soranseywan](https://gi
 
 ### لایسنس (شرایط استفاده و انتشار)
 کپی‌رایت © 2026 **Soran Seywan** ([github.com/soranseywan](https://github.com/soranseywan)).
+
+### Windows updates
+
+The first normal launch opens Settings. Werger checks the latest stable Release in the private GitHub repository by default. On Windows, give the updater a fine-grained read-only GitHub token limited to **soranseywan/Werger → Contents: Read**. In Windows Credential Manager, add a Generic Credential with address `GitHub Releases.Werger` and username `GitHub Releases`. Alternatively, provide the token to the Werger process as `WERGER_GITHUB_TOKEN` for a managed launch. Keep credentials out of the repository and command history. The app only uses the credential for GitHub Releases on the configured project repository.
+
+To publish, run the **Publish signed Windows update** workflow from the desired source ref, with English release notes. Configure the `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` repository secrets to match the embedded Tauri public key. The workflow stages the installer, signature, and update manifest in a draft GitHub Release, then publishes it as latest. A release version must be new and match the version in the app manifests.
+
+Locally, set the Tauri signing environment variables before running `npm run build`. If publishing manually, upload the installer and `.sig` to a draft release. Use `prepare-update.ps1 -AssetApiUrl <installer API URL> -Notes <English notes>` to generate `latest.json`, upload it to the draft, then publish. For an independent HTTPS distribution server, use `-BaseUrl <HTTPS directory>` instead and enter the published manifest URL in Settings → Updates.

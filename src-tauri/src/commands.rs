@@ -4,7 +4,7 @@ use crate::core::translator::{TranslateRequest, TranslateResponse};
 use crate::hotkey;
 use crate::platform::{self, CursorPoint};
 use crate::AppState;
-use std::sync::Arc;
+use std::sync::{atomic::Ordering, Arc};
 use tauri::{AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, State, WebviewWindow};
 
 const POPUP_WIDTH: i32 = 384;
@@ -49,6 +49,26 @@ pub fn position_window_at(win: &WebviewWindow, cursor: Option<CursorPoint>) {
     let _ = win.set_position(PhysicalPosition::new(x, y));
 }
 
+// Wait until the webview has subscribed to open-view before showing the popup.
+#[tauri::command]
+pub fn frontend_ready(app: AppHandle, state: State<'_, Arc<AppState>>) {
+    if !state.initial_view_pending.swap(false, Ordering::Relaxed)
+        || std::env::args_os().any(|arg| arg == "--background")
+    {
+        return;
+    }
+    let marker = AppConfig::config_path().with_file_name("first-launch-completed");
+    let first_launch = !marker.exists();
+    state.hold_first_window.store(first_launch, Ordering::Relaxed);
+    show_popup_near_cursor(&app, if first_launch { "settings" } else { "translate" });
+    if first_launch {
+        if let Some(parent) = marker.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        let _ = std::fs::write(marker, "");
+    }
+}
+
 #[tauri::command]
 pub fn get_config(state: State<'_, Arc<AppState>>) -> AppConfig {
     let mut cfg = state.config.lock().unwrap().clone();
@@ -66,6 +86,14 @@ pub fn save_config(
     mut new_config: AppConfig,
 ) -> Result<AppConfig, String> {
     new_config.ensure_valid();
+    new_config.update_endpoint = new_config.update_endpoint.trim().to_owned();
+    if !new_config.update_endpoint.is_empty() && crate::updates::update_url(&new_config.update_endpoint).is_none() {
+        return Err("update_invalid_url".into());
+    }
+    let update_settings_changed = {
+        let current = state.config.lock().unwrap();
+        current.update_endpoint != new_config.update_endpoint || current.auto_install_updates != new_config.auto_install_updates
+    };
 
     let old_startup = {
         let cfg = state.config.lock().unwrap();
@@ -80,6 +108,11 @@ pub fn save_config(
 
     new_config.save()?;
     *state.config.lock().unwrap() = new_config.clone();
+    state.hold_first_window.store(false, Ordering::Relaxed);
+    if update_settings_changed {
+        app.state::<Arc<tokio::sync::Notify>>().notify_one();
+    }
+    let _ = app.state::<crate::updates::TrayUpdateItem>().0.set_text(crate::updates::tray_label(&new_config.ui_lang));
     let _ = app.emit("config-updated", &new_config);
     Ok(new_config)
 }
@@ -94,6 +127,7 @@ pub async fn translate_text(
     state: State<'_, Arc<AppState>>,
     request: TranslateRequest,
 ) -> Result<TranslateResponse, String> {
+    let _activity = state.translation_activity.read().await;
     let cfg = state.config.lock().unwrap().clone();
     state
         .translator
@@ -108,6 +142,7 @@ pub fn replace_in_source_app(
     state: State<'_, Arc<AppState>>,
     text: String,
 ) -> Result<(), String> {
+    let _activity = state.translation_activity.try_read().map_err(|e| e.to_string())?;
     let cfg = state.config.lock().unwrap().clone();
     if !cfg.enable_replace_action {
         return Err("قابلیت جایگزینی متن در تنظیمات غیرفعال است.".to_string());
@@ -129,7 +164,8 @@ pub fn copy_to_clipboard(text: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn hide_window(app: AppHandle) {
+pub fn hide_window(app: AppHandle, state: State<'_, Arc<AppState>>) {
+    state.hold_first_window.store(false, Ordering::Relaxed);
     if let Some(win) = app.get_webview_window("main") {
         let _ = win.hide();
     }

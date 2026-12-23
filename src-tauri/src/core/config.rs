@@ -106,6 +106,8 @@ pub struct AppConfig {
 
     /// Launch Werger automatically when Windows starts (HKCU Run key).
     pub launch_at_startup: bool,
+    pub auto_install_updates: bool,
+    pub update_endpoint: String,
 
     /// Pinned favorite target languages shown as quick-switch pills.
     pub pinned_langs: Vec<String>,
@@ -139,6 +141,8 @@ impl Default for AppConfig {
             ui_lang: "en".to_string(),
             auto_hide_on_blur: true,
             launch_at_startup: false,
+            auto_install_updates: false,
+            update_endpoint: String::new(),
             pinned_langs: vec![
                 "en".to_string(),
                 "fa".to_string(),

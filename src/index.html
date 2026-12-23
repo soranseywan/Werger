@@ -117,6 +117,7 @@
             <button type="button" class="segmented-btn" role="tab" id="settingsEngineTab" aria-controls="settingsEngine" aria-selected="false" tabindex="-1" data-quick data-i18n="grp_engine">موتور ترجمه</button>
             <button type="button" class="segmented-btn" role="tab" id="settingsHotkeysTab" aria-controls="settingsHotkeys" aria-selected="false" tabindex="-1" data-i18n="grp_hotkeys">کلیدهای ترکیبی</button>
             <button type="button" class="segmented-btn" role="tab" id="settingsReplaceTab" aria-controls="settingsReplace" aria-selected="false" tabindex="-1" data-i18n="grp_replace">رفتار جایگزینی متن</button>
+            <button type="button" class="segmented-btn" role="tab" id="settingsUpdatesTab" aria-controls="settingsUpdates" aria-selected="false" tabindex="-1" data-i18n="update_tab">Updates</button>
           </div>
         </div>
         <div class="settings-pages">
@@ -298,6 +299,40 @@
               <div class="setting-row">
                 <span class="row-label" data-i18n="cache_label">حافظه موقت ترجمه‌ها</span>
                 <button type="button" class="btn btn-ghost" id="btnClearCache" data-i18n="clear_cache">پاک کردن کش</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="settings-group" id="settingsUpdates" role="tabpanel" aria-labelledby="settingsUpdatesTab" hidden>
+            <div class="group-card">
+              <div class="setting-row">
+                <span class="row-label" data-i18n="update_installed">Installed version</span>
+                <b id="updateInstalled" dir="ltr"></b>
+              </div>
+              <div class="setting-row">
+                <div class="row-copy">
+                  <label class="row-label" for="cfgAutoInstallUpdates" data-i18n="update_auto">Install updates automatically</label>
+                  <span class="row-desc" data-i18n="update_auto_desc">Installs while Werger is idle in the tray.</span>
+                </div>
+                <label class="switch"><input type="checkbox" id="cfgAutoInstallUpdates" role="switch" /><span class="slider"></span></label>
+              </div>
+              <div class="setting-row stack">
+                <div class="field-row">
+                  <label for="cfgUpdateEndpoint" data-i18n="update_source">Update feed URL</label>
+                  <input type="url" id="cfgUpdateEndpoint" placeholder="GitHub Releases" dir="ltr" spellcheck="false" />
+                </div>
+              </div>
+              <div class="setting-row stack">
+                <div id="updateStatus" class="row-desc" role="status"></div>
+                <div id="updateDetails" hidden>
+                  <h2 class="row-label" data-i18n="update_changes">What's new</h2>
+                  <div id="updateNotes" lang="en" dir="ltr" tabindex="0"></div>
+                </div>
+                <div class="update-actions">
+                  <button type="button" class="btn btn-ghost" id="btnCheckUpdates" data-i18n="update_check">Check now</button>
+                  <button type="button" class="btn btn-primary" id="btnInstallUpdate" data-i18n="update_install" hidden>Download and install</button>
+                  <button type="button" class="btn btn-ghost" id="btnUpdateLater" data-i18n="update_later" hidden>Later</button>
+                </div>
               </div>
             </div>
           </div>
