@@ -55,18 +55,6 @@ To add a language, create `src/locales/<code>.js`, add its `<script>` tag in `sr
 ### License — Werger Source-Available License v1.0
 Copyright © 2026 **Soran Seywan** ([github.com/soranseywan](https://github.com/soranseywan)).
 
-| Permission / Condition | Allowed |
-|---|---|
-| Personal use | ✅ |
-| Internal use in companies & organizations | ✅ |
-| Free download | ✅ |
-| View source code | ✅ |
-| Modify source code | ✅ |
-| Free redistribution of modified versions | ✅ |
-| Selling the app by others | ❌ |
-| Selling modified versions by others | ❌ |
-| Preserve author name & copyright notice | **Required** |
-
 See [LICENSE](./LICENSE) for full terms.
 
 ---
@@ -88,19 +76,6 @@ See [LICENSE](./LICENSE) for full terms.
 
 ### مۆڵەتنامە (لایسنس)
 مافی لەبەرگرتنەوە © 2026 **Soran Seywan** ([github.com/soranseywan](https://github.com/soranseywan)).
-
-| مەرج | دۆخ |
-|---|---|
-| بەکارهێنانی کەسی | ✅ |
-| بەکارهێنان لە کۆمپانیاکاندا | ✅ |
-| داگرتنی خۆڕایی | ✅ |
-| بینینی سۆرس کۆد | ✅ |
-| گۆڕینی سۆرس کۆد | ✅ |
-| بڵاوکردنەوەی خۆڕایی وەشانی گۆڕاو | ✅ |
-| فرۆشتنی بەرنامەکە لەلایەن کەسانی ترەوە | ❌ |
-| فرۆشتنی وەشانی گۆڕاو لەلایەن کەسانی ترەوە | ❌ |
-| پاراستنی ناوی دروستکەر و کۆپی‌ڕایت | **پێویستە** |
-
 ---
 
 ## Kurdî (Kurmancî)
@@ -121,18 +96,6 @@ See [LICENSE](./LICENSE) for full terms.
 ### Lîsans
 Mafê kopîkirinê © 2026 **Soran Seywan** ([github.com/soranseywan](https://github.com/soranseywan)).
 
-| Şert | Rewş |
-|---|---|
-| Bikaranîna şexsî | ✅ |
-| Bikaranîn di şîrketan de | ✅ |
-| Daxistina belaş | ✅ |
-| Dîtina çavkaniyê (source) | ✅ |
-| Guhertina çavkaniyê | ✅ |
-| Belavkirina belaş a guhertoya guhertî | ✅ |
-| Firotina bernameyê ji aliyê kesên din ve | ❌ |
-| Firotina guhertoya guhertî ji aliyê kesên din ve | ❌ |
-| Parastina navê çêker û copyrightê | **Pêwîst** |
-
 ---
 
 ## فارسی
@@ -152,17 +115,3 @@ Mafê kopîkirinê © 2026 **Soran Seywan** ([github.com/soranseywan](https://gi
 
 ### لایسنس (شرایط استفاده و انتشار)
 کپی‌رایت © 2026 **Soran Seywan** ([github.com/soranseywan](https://github.com/soranseywan)).
-
-| شرط | وضعیت |
-|---|---|
-| استفاده شخصی | ✅ |
-| استفاده در شرکت‌ها | ✅ |
-| دانلود رایگان | ✅ |
-| مشاهده سورس | ✅ |
-| تغییر سورس | ✅ |
-| انتشار رایگان نسخه تغییریافته | ✅ |
-| فروش برنامه توسط دیگران | ❌ |
-| فروش نسخه تغییریافته توسط دیگران | ❌ |
-| حفظ نام سازنده و کپی‌رایت | **الزامی** |
-
-برای متن کامل شرایط، فایل [LICENSE](./LICENSE) را ببینید.
