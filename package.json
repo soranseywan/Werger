@@ -1,6 +1,6 @@
 {
   "name": "werger-translator",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": true,
   "description": "Ultra-lightweight smart dual-mode desktop translator built with Rust & Tauri v2",
   "scripts": {

@@ -1,6 +1,6 @@
 [package]
 name = "werger"
-version = "0.2.1"
+version = "0.2.2"
 description = "Werger — Ultra-lightweight smart desktop translator powered by Rust & Tauri"
 authors = ["Werger"]
 edition = "2021"
@@ -20,7 +20,6 @@ desktop = [
     "dep:arboard",
     "dep:tauri-plugin-updater",
     "dep:tauri-plugin-notification",
-    "dep:keyring",
 ]
 
 [build-dependencies]
@@ -41,7 +40,6 @@ tauri = { version = "2", optional = true, features = ["tray-icon"] }
 tauri-plugin-global-shortcut = { version = "2", optional = true }
 tauri-plugin-single-instance = { version = "2", optional = true }
 tauri-plugin-updater = { version = "2", optional = true }
-keyring = { version = "3", optional = true, features = ["windows-native"] }
 tauri-plugin-notification = { version = "2", optional = true }
 arboard = { version = "3", optional = true }
 

@@ -1,5 +1,5 @@
 use crate::{core::config::AppConfig, AppState};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use std::{
     sync::{Arc, Mutex},
     time::Duration,
@@ -34,23 +34,12 @@ pub fn tray_label(language: &str) -> &str {
     }
 }
 
-const GITHUB_REPOSITORY: &str = "soranseywan/Werger";
-const GITHUB_SOURCE: &str = "github";
-
-#[derive(Deserialize)]
-struct GitHubRelease {
-    assets: Vec<GitHubAsset>,
-}
-
-#[derive(Deserialize)]
-struct GitHubAsset {
-    id: u64,
-    name: String,
-}
+const GITHUB_FEED: &str =
+    "https://github.com/soranseywan/Werger/releases/latest/download/latest.json";
 
 pub fn endpoint(config: &AppConfig) -> &str {
     if config.update_endpoint.trim().is_empty() {
-        option_env!("WERGER_UPDATE_ENDPOINT").unwrap_or(GITHUB_SOURCE)
+        option_env!("WERGER_UPDATE_ENDPOINT").unwrap_or(GITHUB_FEED)
     } else {
         config.update_endpoint.trim()
     }
@@ -128,94 +117,7 @@ fn notify(app: &AppHandle, version: &str) {
     }
 }
 
-fn github_token() -> Result<Option<String>, &'static str> {
-    if let Ok(token) = std::env::var("WERGER_GITHUB_TOKEN") {
-        if !token.trim().is_empty() {
-            return Ok(Some(token));
-        }
-    }
-    let credential = keyring::Entry::new("Werger", "GitHub Releases").map_err(|_| "auth")?;
-    match credential.get_password() {
-        Ok(token) if !token.trim().is_empty() => Ok(Some(token)),
-        Ok(_) | Err(keyring::Error::NoEntry) => Ok(None),
-        Err(_) => Err("auth"),
-    }
-}
-
-async fn discover_github(app: &AppHandle) -> Result<Option<Update>, &'static str> {
-    let token = github_token()?;
-    let base = format!("https://api.github.com/repos/{GITHUB_REPOSITORY}");
-    let client = reqwest::Client::builder()
-        .redirect(reqwest::redirect::Policy::none())
-        .user_agent("Werger-Updater")
-        .timeout(Duration::from_secs(30))
-        .build()
-        .map_err(|_| "error")?;
-    let request = client
-        .get(format!("{base}/releases/latest"))
-        .header("Accept", "application/vnd.github+json");
-    let request = match &token {
-        Some(token) => request.bearer_auth(token.trim()),
-        None => request,
-    };
-    let response = request.send().await.map_err(|_| "error")?;
-    match response.status().as_u16() {
-        401 | 403 => return Err("auth"),
-        404 if token.is_none() => return Err("auth"),
-        404 => return Err("unconfigured"),
-        _ => {}
-    }
-    let release: GitHubRelease = response
-        .error_for_status()
-        .map_err(|_| "error")?
-        .json()
-        .await
-        .map_err(|_| "error")?;
-    let asset = release
-        .assets
-        .iter()
-        .find(|asset| asset.name == "latest.json")
-        .ok_or("unconfigured")?;
-    let endpoint = format!("{base}/releases/assets/{}", asset.id);
-    let mut updater = app
-        .updater_builder()
-        .timeout(Duration::from_secs(30))
-        .header("Accept", "application/octet-stream")
-        .map_err(|_| "error")?
-        .header("User-Agent", "Werger-Updater")
-        .map_err(|_| "error")?
-        .endpoints(vec![endpoint.parse().map_err(|_| "error")?])
-        .map_err(|_| "error")?;
-    if let Some(token) = token {
-        updater = updater
-            .header("Authorization", format!("Bearer {}", token.trim()))
-            .map_err(|_| "auth")?;
-    }
-    let result = updater
-        .build()
-        .map_err(|_| "error")?
-        .check()
-        .await
-        .map_err(|_| "error")?;
-    if let Some(update) = &result {
-        let Some(asset_id) = update
-            .download_url
-            .as_str()
-            .strip_prefix(&format!("{base}/releases/assets/"))
-        else {
-            return Err("error");
-        };
-        if asset_id.parse::<u64>().is_err() {
-            return Err("error");
-        }
-    }
-    Ok(result)
-}
-
 async fn discover(app: &AppHandle, feed: &str) -> Result<Option<Update>, &'static str> {
-    if feed == GITHUB_SOURCE {
-        return discover_github(app).await;
-    }
     let url = update_url(feed).ok_or("invalid_url")?;
     let update = app
         .updater_builder()

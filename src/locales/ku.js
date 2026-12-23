@@ -97,7 +97,6 @@ window.WERGER_I18N.ku = {
   update_downloading: "Guhertoya {version} tê daxistin…",
   update_installing: "Guhertoya {version} tê sazkirin. Werger dê were girtin.",
   update_error: "Rojanekirin temam nebû. Dîsa biceribîne.",
-  update_auth: "Ji bo standina guhertoyan ji depoya taybet, destûra xwendinê ya GitHub pêwîst e.",
   update_invalid_url: "Navnîşaneke HTTPS a derbasdar ji bo çavkaniya rojanekirinê binivîse.",
   update_save_source: "Berî kontrolê, navnîşana çavkaniya rojanekirinê tomar bike.",
   short_labels: {

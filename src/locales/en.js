@@ -97,7 +97,6 @@ window.WERGER_I18N.en = {
   update_downloading: "Downloading version {version}…",
   update_installing: "Installing version {version}. Werger will close.",
   update_error: "Could not complete the update. Try again.",
-  update_auth: "GitHub read access is required to get releases from the private repository.",
   update_invalid_url: "Enter a valid HTTPS update feed URL.",
   update_save_source: "Save the update feed URL before checking.",
   short_labels: {

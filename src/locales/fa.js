@@ -97,7 +97,6 @@ window.WERGER_I18N.fa = {
   update_downloading: "در حال دانلود نسخهٔ {version}…",
   update_installing: "در حال نصب نسخهٔ {version}. وەرگێڕ بسته می‌شود.",
   update_error: "به‌روزرسانی کامل نشد. دوباره امتحان کنید.",
-  update_auth: "برای دریافت نسخه از مخزن خصوصی، دسترسی خواندن GitHub لازم است.",
   update_invalid_url: "یک نشانی معتبر HTTPS برای منبع به‌روزرسانی وارد کنید.",
   update_save_source: "پیش از بررسی، نشانی منبع به‌روزرسانی را ذخیره کنید.",
   short_labels: {

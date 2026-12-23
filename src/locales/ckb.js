@@ -97,7 +97,6 @@ window.WERGER_I18N.ckb = {
   update_downloading: "وەشانی {version} دادەگیرێت…",
   update_installing: "وەشانی {version} دادەمەزرێت. Werger دادەخرێت.",
   update_error: "نوێکردنەوە تەواو نەبوو. دووبارە هەوڵ بدەوە.",
-  update_auth: "بۆ وەرگرتنی وەشان لە کۆگای تایبەت، دەسەڵاتی خوێندنەوەی GitHub پێویستە.",
   update_invalid_url: "ناونیشانی دروستی HTTPS بۆ سەرچاوەی نوێکردنەوە بنووسە.",
   update_save_source: "پێش پشکنین ناونیشانی سەرچاوەی نوێکردنەوە پاشەکەوت بکە.",
   short_labels: {
