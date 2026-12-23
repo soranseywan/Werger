@@ -13,6 +13,21 @@
 
 ---
 
+## Screenshots
+
+<table>
+  <tr>
+    <th>Translate selected or typed text</th>
+    <th>Search supported languages</th>
+    <th>Customize language shortcuts</th>
+  </tr>
+  <tr>
+    <td><a href="docs/screenshots/translation.jpg"><img src="docs/screenshots/translation.jpg" width="260" alt="Werger translating an English sentence into Persian" /></a></td>
+    <td><a href="docs/screenshots/languages.jpg"><img src="docs/screenshots/languages.jpg" width="260" alt="Werger’s searchable language picker" /></a></td>
+    <td><a href="docs/screenshots/shortcuts.jpg"><img src="docs/screenshots/shortcuts.jpg" width="260" alt="Quick settings with configurable shortcuts for English, Persian, Sorani, and Kurmanji" /></a></td>
+  </tr>
+</table>
+
 ## English
 
 **Werger** is an ultra-lightweight, fast, smart dual-mode desktop translator built with **Rust** and **Tauri v2**, supporting **112+ languages** with first-class support for **English, Kurdish (Sorani & Kurmanji), and Persian**.
