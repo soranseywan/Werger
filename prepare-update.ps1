@@ -1,21 +1,13 @@
-[CmdletBinding(DefaultParameterSetName = "Distribution")]
 param(
-    [Parameter(Mandatory, ParameterSetName = "Distribution")][string]$BaseUrl,
-    [Parameter(Mandatory, ParameterSetName = "GitHub")][string]$AssetApiUrl,
+    [Parameter(Mandatory)][string]$BaseUrl,
     [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string]$Notes
 )
 
 $ErrorActionPreference = 'Stop'
-if ($PSCmdlet.ParameterSetName -eq "GitHub") {
-    if ($AssetApiUrl -notmatch '^https://api\.github\.com/repos/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/releases/assets/[0-9]+$') {
-        throw "Expected an official GitHub release asset API URL."
-    }
-} else {
-    $distribution = [uri]$BaseUrl
-    if (!$distribution.IsAbsoluteUri -or $distribution.Scheme -ne "https" -or
-        $distribution.UserInfo -or $distribution.Query -or $distribution.Fragment) {
-        throw "BaseUrl must be an HTTPS base URL without credentials, a query, or a fragment."
-    }
+$distribution = [uri]$BaseUrl
+if (!$distribution.IsAbsoluteUri -or $distribution.Scheme -ne 'https' -or
+    $distribution.UserInfo -or $distribution.Query -or $distribution.Fragment) {
+    throw 'BaseUrl must be an HTTPS base URL without credentials, a query, or a fragment.'
 }
 if ([string]::IsNullOrWhiteSpace($Notes)) { throw 'English release notes are required.' }
 
@@ -30,9 +22,7 @@ if (!$signature) { throw 'Installer signature is missing.' }
 $output = Join-Path $PSScriptRoot 'update-dist'
 New-Item -ItemType Directory -Force -Path $output | Out-Null
 Copy-Item -LiteralPath $installer.FullName -Destination $output -Force
-$downloadUrl = if ($AssetApiUrl) { $AssetApiUrl } else {
-    "$($distribution.AbsoluteUri.TrimEnd('/'))/$([uri]::EscapeDataString($installer.Name))"
-}
+$downloadUrl = "$($distribution.AbsoluteUri.TrimEnd('/'))/$([uri]::EscapeDataString($installer.Name))"
 $manifest = @{
     version = $config.version
     notes = $Notes

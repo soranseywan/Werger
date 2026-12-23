@@ -40,7 +40,7 @@ jobs:
           Set-Content -LiteralPath $notes -Value $env:RELEASE_NOTES -Encoding utf8NoBOM
           $release = gh api --method POST "repos/$env:GITHUB_REPOSITORY/releases" -f tag_name=$tag -f target_commitish=$env:GITHUB_SHA -f name="Werger $version" -F draft=true -F "body=@$notes" | ConvertFrom-Json
           gh release upload $tag $installer "$installer.sig"
-          $assetApiUrl = gh api "repos/$env:GITHUB_REPOSITORY/releases/$($release.id)/assets" --jq ".[] | select(.name == `"Werger_${version}_x64-setup.exe`") | .url"
-          ./prepare-update.ps1 -AssetApiUrl $assetApiUrl -Notes $env:RELEASE_NOTES
+          $baseUrl = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$tag"
+          ./prepare-update.ps1 -BaseUrl $baseUrl -Notes $env:RELEASE_NOTES
           gh release upload $tag update-dist/latest.json
           gh release edit $tag --draft=false --latest
