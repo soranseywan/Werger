@@ -25,7 +25,9 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run build -- --locked
+      - name: Build locked release
+        shell: pwsh
+        run: .\node_modules\.bin\tauri.cmd build -- --locked
       - name: Stage and publish public release
         shell: pwsh
         run: |
