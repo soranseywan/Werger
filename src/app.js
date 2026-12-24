@@ -28,6 +28,7 @@
 
   const state = {
     languages: [],
+    langMap: new Map(),
     config: null,
     update: { phase: "idle" },
     activeTab: "translate",
@@ -38,6 +39,8 @@
     lastTranslation: "",
     lastMode: null,
     debounceTimer: null,
+    heightRaf: null,
+    lastWindowHeight: 0,
     requestSeq: 0,
     recordingField: null,       // "hotkey" | "replace_hotkey"
     recordingShortcutIdx: null, // index in draftLangShortcuts
@@ -137,8 +140,17 @@
     return I18N[state.uiLang]?.[key] ?? I18N.fa?.[key] ?? key;
   }
 
+  function indexLanguages(langs) {
+    state.languages = langs;
+    state.langMap = new Map();
+    for (const l of langs) {
+      l._hay = `${l.code} ${l.name_en} ${l.name_native} ${l.name_fa}`.toLowerCase();
+      state.langMap.set(l.code, l);
+    }
+  }
+
   function langInfo(code) {
-    return state.languages.find((l) => l.code === code) || null;
+    return state.langMap.get(code) || null;
   }
 
   function langDisplayName(code) {
@@ -264,8 +276,12 @@
   }
 
   function syncWindowHeight() {
-    requestAnimationFrame(() => {
-      const total = el.popover.offsetHeight + 20;
+    if (state.heightRaf !== null) cancelAnimationFrame(state.heightRaf);
+    state.heightRaf = requestAnimationFrame(() => {
+      state.heightRaf = null;
+      const total = Math.round(el.popover.offsetHeight + 20);
+      if (Math.abs(total - state.lastWindowHeight) < 2) return;
+      state.lastWindowHeight = total;
       invoke("set_window_height", { height: total }).catch(() => {});
     });
   }
@@ -406,6 +422,7 @@
   }
 
   function closeLangPicker() {
+    if (!state.pickerMode && el.langPickerOverlay.hidden) return;
     el.langPickerOverlay.hidden = true;
     state.pickerMode = null;
     const ret = state.pickerReturnFocus;
@@ -436,8 +453,7 @@
       if (state.pickerMode === "add_shortcut" && state.draftLangShortcuts.some((s) => s.code === l.code)) {
         continue;
       }
-      const hay = `${l.code} ${l.name_en} ${l.name_native} ${l.name_fa}`.toLowerCase();
-      if (!q || hay.includes(q)) {
+      if (!q || (l._hay || "").includes(q)) {
         out.push({
           code: l.code,
           label: `${langDisplayName(l.code)}${l.name_native !== langDisplayName(l.code) ? ` · ${l.name_native}` : ""}`,
@@ -488,11 +504,13 @@
       empty.textContent = tr("no_lang_found");
       el.langPickerList.appendChild(empty);
     } else {
+      const frag = document.createDocumentFragment();
       state.pickerMatches.forEach((item, idx) => {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.tabIndex = -1;
         btn.id = `language-option-${idx}`;
+        btn.dataset.code = item.code;
         btn.setAttribute("role", "option");
         btn.setAttribute("aria-selected", String(item.code === selected));
         btn.className = `picker-item${item.code === selected ? " is-selected" : ""}`;
@@ -504,9 +522,9 @@
         sub.textContent = item.sub;
 
         btn.append(lbl, sub);
-        btn.addEventListener("click", () => applyPickerSelection(item.code));
-        el.langPickerList.appendChild(btn);
+        frag.appendChild(btn);
       });
+      el.langPickerList.appendChild(frag);
       focusPickerOption(0);
     }
   }
@@ -668,7 +686,7 @@
     if (immediate) {
       await run();
     } else {
-      state.debounceTimer = setTimeout(run, 550);
+      state.debounceTimer = setTimeout(run, 360);
     }
   }
 
@@ -919,6 +937,10 @@
       if (e.target === el.langPickerOverlay) closeLangPicker();
     });
     el.langSearchInput.addEventListener("input", renderPickerList);
+    el.langPickerList.addEventListener("click", (e) => {
+      const btn = e.target.closest(".picker-item");
+      if (btn && btn.dataset.code) applyPickerSelection(btn.dataset.code);
+    });
 
     el.sourceInput.addEventListener("input", () => triggerTranslate(false));
     el.sourceInput.addEventListener("keydown", (e) => {
@@ -1117,15 +1139,15 @@
         invoke("get_languages"),
         invoke("get_config"),
       ]);
-      state.languages = langs;
+      indexLanguages(langs);
       state.config = cfg;
     } catch (_) {
-      state.languages = [
+      indexLanguages([
         { code: "fa", name_en: "Persian", name_native: "فارسی", name_fa: "فارسی", rtl: true },
         { code: "en", name_en: "English", name_native: "English", name_fa: "انگلیسی", rtl: false },
         { code: "ckb", name_en: "Kurdish (Sorani)", name_native: "کوردی (سۆرانی)", name_fa: "کوردی (سورانی)", rtl: true },
         { code: "ku", name_en: "Kurdish (Kurmanji)", name_native: "Kurdî (Kurmancî)", name_fa: "کوردی (کورمانجی)", rtl: false },
-      ];
+      ]);
       state.config = {
         native_lang: "fa",
         target_lang: "en",
@@ -1158,56 +1180,55 @@
     updateReplaceButtonVisibility();
     syncWindowHeight();
 
-    await listen("open-view", (event) => {
-      switchTab(["settings", "updates"].includes(event.payload) ? event.payload : "translate");
-    });
+    await Promise.all([
+      listen("open-view", (event) => {
+        switchTab(["settings", "updates"].includes(event.payload) ? event.payload : "translate");
+      }),
+      listen("update-status", (event) => {
+        state.update = event.payload;
+        renderUpdateStatus();
+      }),
+      listen("hotkey-triggered", (event) => {
+        closeLangPicker();
+        state.manualSource = "auto";
+        state.manualTarget = null;
+        if (state.activeTab !== "translate") switchTab("translate");
+        else renderQuickChips();
+        updateLangTriggerLabels();
+        const text = event.payload?.text || "";
+        el.sourceInput.value = text;
+        el.btnClear.hidden = !text;
+        if (text) triggerTranslate(true);
+        else {
+          resetOutput();
+          setTimeout(() => el.sourceInput.focus(), 16);
+        }
+        syncWindowHeight();
+      }),
+      listen("hotkey-result", (event) => {
+        closeLangPicker();
+        state.manualSource = "auto";
+        state.manualTarget = null;
+        if (state.activeTab !== "translate") switchTab("translate");
+        else renderQuickChips();
+        updateLangTriggerLabels();
+        el.sourceInput.value = event.payload?.text || "";
+        el.btnClear.hidden = !el.sourceInput.value;
+        if (event.payload?.result) renderResult(event.payload.result);
+      }),
+      listen("hotkey-error", (event) => {
+        closeLangPicker();
+        if (state.activeTab !== "translate") switchTab("translate");
+        el.sourceInput.value = event.payload?.text || "";
+        el.btnClear.hidden = !el.sourceInput.value;
+        renderError(event.payload?.error || tr("err_generic"));
+      }),
+    ]);
 
-    await listen("update-status", (event) => {
-      state.update = event.payload;
-      renderUpdateStatus();
-    });
     if (tauri) {
-      await refreshUpdateStatus();
       await invoke("frontend_ready");
+      refreshUpdateStatus().catch(() => {});
     }
-
-    await listen("hotkey-triggered", (event) => {
-      closeLangPicker();
-      switchTab("translate");
-      state.manualSource = "auto";
-      state.manualTarget = null;
-      updateLangTriggerLabels();
-      renderQuickChips();
-      const text = event.payload?.text || "";
-      el.sourceInput.value = text;
-      el.btnClear.hidden = !text;
-      if (text) triggerTranslate(true);
-      else {
-        resetOutput();
-        setTimeout(() => el.sourceInput.focus(), 20);
-      }
-      syncWindowHeight();
-    });
-
-    await listen("hotkey-result", (event) => {
-      closeLangPicker();
-      switchTab("translate");
-      state.manualSource = "auto";
-      state.manualTarget = null;
-      updateLangTriggerLabels();
-      renderQuickChips();
-      el.sourceInput.value = event.payload?.text || "";
-      el.btnClear.hidden = !el.sourceInput.value;
-      if (event.payload?.result) renderResult(event.payload.result);
-    });
-
-    await listen("hotkey-error", (event) => {
-      closeLangPicker();
-      switchTab("translate");
-      el.sourceInput.value = event.payload?.text || "";
-      el.btnClear.hidden = !el.sourceInput.value;
-      renderError(event.payload?.error || tr("err_generic"));
-    });
   }
 
   init();

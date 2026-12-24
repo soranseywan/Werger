@@ -62,9 +62,9 @@ pub fn paste_replacement(
 
     #[cfg(windows)]
     {
-        std::thread::sleep(Duration::from_millis(55));
+        std::thread::sleep(Duration::from_millis(35));
         restore_foreground_window(hwnd);
-        std::thread::sleep(Duration::from_millis(65));
+        std::thread::sleep(Duration::from_millis(45));
         send_ctrl_key_windows(windows_sys::Win32::UI::Input::KeyboardAndMouse::VK_V);
 
         if preserve_clipboard {
@@ -98,14 +98,14 @@ fn capture_selection_windows(
 
     // Release modifier keys that might still be held from the global hotkey (e.g. Alt+Shift+Q)
     release_modifiers_windows();
-    std::thread::sleep(Duration::from_millis(35));
+    std::thread::sleep(Duration::from_millis(20));
 
     send_ctrl_key_windows(VK_C);
 
-    // Poll clipboard sequence number in tight 15ms intervals (max ~210ms)
+    // Poll clipboard sequence number in tight 10ms intervals (max ~120ms)
     let mut changed = false;
-    for _ in 0..14 {
-        std::thread::sleep(Duration::from_millis(15));
+    for _ in 0..12 {
+        std::thread::sleep(Duration::from_millis(10));
         let seq_now = unsafe { GetClipboardSequenceNumber() };
         if seq_now != seq_before {
             changed = true;

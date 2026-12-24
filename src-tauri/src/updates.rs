@@ -332,7 +332,7 @@ pub fn start(app: AppHandle) {
     let wake = Arc::new(tokio::sync::Notify::new());
     app.manage(wake.clone());
     tauri::async_runtime::spawn(async move {
-        tokio::time::sleep(Duration::from_secs(10)).await;
+        tokio::time::sleep(Duration::from_secs(25)).await;
         loop {
             run_check(&app, true).await;
             let service = app.state::<Updates>();

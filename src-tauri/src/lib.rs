@@ -14,7 +14,7 @@ use crate::core::config::AppConfig;
 #[cfg(feature = "desktop")]
 use crate::core::translator::TranslatorEngine;
 #[cfg(feature = "desktop")]
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, AtomicI32};
 #[cfg(feature = "desktop")]
 use std::sync::{Arc, Mutex};
 #[cfg(feature = "desktop")]
@@ -37,6 +37,7 @@ pub struct AppState {
     pub last_hotkey: Mutex<String>,
     pub last_replace_hotkey: Mutex<String>,
     pub hotkey_error: Mutex<Option<String>>,
+    pub last_window_height: AtomicI32,
 }
 
 #[cfg(feature = "desktop")]
@@ -45,6 +46,8 @@ pub fn run() {
     let initial_cfg = AppConfig::load();
     let initial_hotkey = initial_cfg.hotkey.clone();
     let initial_replace_hotkey = initial_cfg.replace_hotkey.clone();
+
+    let initial_provider = initial_cfg.provider.clone();
 
     let state = Arc::new(AppState {
         config: Mutex::new(initial_cfg),
@@ -58,6 +61,7 @@ pub fn run() {
         last_hotkey: Mutex::new(String::new()),
         last_replace_hotkey: Mutex::new(String::new()),
         hotkey_error: Mutex::new(None),
+        last_window_height: AtomicI32::new(0),
     });
 
     let shortcut_state = Arc::clone(&state);
@@ -170,6 +174,13 @@ pub fn run() {
                 }
                 *st.hotkey_error.lock().unwrap() = Some(error);
             }
+
+            // Pre-warm TLS connection in the background so first translation is fast
+            let warm_translator = st.translator.clone();
+            let warm_provider = initial_provider.clone();
+            tauri::async_runtime::spawn(async move {
+                warm_translator.warm_up(&warm_provider).await;
+            });
 
             updates::start(handle);
 

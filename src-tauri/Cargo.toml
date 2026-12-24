@@ -1,6 +1,6 @@
 [package]
 name = "werger"
-version = "0.2.2"
+version = "0.2.3"
 description = "Werger — Ultra-lightweight smart desktop translator powered by Rust & Tauri"
 authors = ["Werger"]
 edition = "2021"
@@ -56,6 +56,6 @@ windows-sys = { version = "0.59", features = [
 [profile.release]
 panic = "abort"
 codegen-units = 1
-lto = true
-opt-level = "s"
+lto = "thin"
+opt-level = 3
 strip = true

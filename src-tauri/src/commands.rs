@@ -183,13 +183,18 @@ pub async fn clear_cache(state: State<'_, Arc<AppState>>) -> Result<(), String> 
 }
 
 #[tauri::command]
-pub fn set_window_height(app: AppHandle, height: f64) {
+pub fn set_window_height(app: AppHandle, state: State<'_, Arc<AppState>>, height: f64) {
+    let clamped = height.clamp(200.0, 740.0).round() as i32;
+    let prev = state.last_window_height.load(Ordering::Relaxed);
+    if prev > 0 && (clamped - prev).abs() < 2 {
+        return;
+    }
     if let Some(win) = app.get_webview_window("main") {
-        let clamped = height.clamp(200.0, 740.0);
-        let _ = win.set_size(LogicalSize::new(384.0, clamped));
+        state.last_window_height.store(clamped, Ordering::Relaxed);
+        let _ = win.set_size(LogicalSize::new(384.0, clamped as f64));
         if let (Ok(Some(monitor)), Ok(position)) = (win.current_monitor(), win.outer_position()) {
             let work_area = monitor.work_area();
-            let height_px = (clamped * monitor.scale_factor()).ceil() as i32;
+            let height_px = (clamped as f64 * monitor.scale_factor()).ceil() as i32;
             let top = work_area.position.y;
             let bottom = top + work_area.size.height as i32;
             let y = position.y.clamp(top, (bottom - height_px).max(top));

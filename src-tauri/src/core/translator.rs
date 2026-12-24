@@ -82,6 +82,8 @@ impl TranslatorEngine {
         let http = Client::builder()
             .timeout(Duration::from_secs(12))
             .connect_timeout(Duration::from_secs(5))
+            .tcp_nodelay(true)
+            .pool_idle_timeout(Duration::from_secs(90))
             .pool_max_idle_per_host(4)
             .build()
             .expect("failed to initialize HTTP client");
@@ -89,6 +91,18 @@ impl TranslatorEngine {
         Self {
             http,
             cache: Arc::new(Mutex::new(TranslationCache::new(256))),
+        }
+    }
+
+    /// Pre-warms DNS/TLS connection pool in the background so the first translation feels instant.
+    pub async fn warm_up(&self, provider: &ProviderKind) {
+        if *provider == ProviderKind::GoogleFree {
+            let _ = self
+                .http
+                .head("https://translate.google.com/generate_204")
+                .timeout(Duration::from_secs(3))
+                .send()
+                .await;
         }
     }
 
