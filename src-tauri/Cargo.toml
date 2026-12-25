@@ -55,7 +55,7 @@ windows-sys = { version = "0.59", features = [
 
 [profile.release]
 panic = "abort"
-codegen-units = 1
+codegen-units = 16
 lto = "thin"
-opt-level = 3
+opt-level = 2
 strip = true
