@@ -34,15 +34,11 @@ pub fn tray_label(language: &str) -> &str {
     }
 }
 
-const GITHUB_FEED: &str =
+pub const GITHUB_FEED: &str =
     "https://github.com/soranseywan/Werger/releases/latest/download/latest.json";
 
-pub fn endpoint(config: &AppConfig) -> &str {
-    if config.update_endpoint.trim().is_empty() {
-        option_env!("WERGER_UPDATE_ENDPOINT").unwrap_or(GITHUB_FEED)
-    } else {
-        config.update_endpoint.trim()
-    }
+pub fn endpoint() -> &'static str {
+    GITHUB_FEED
 }
 
 pub fn update_url(value: &str) -> Option<reqwest::Url> {
@@ -144,23 +140,7 @@ async fn run_check(app: &AppHandle, background: bool) {
         return;
     };
     let state = app.state::<Arc<AppState>>();
-    let feed = endpoint(&state.config.lock().unwrap()).to_owned();
-    if pending.as_ref().is_some_and(|(source, _)| source != &feed) {
-        *pending = None;
-    }
-    if feed.is_empty() && background {
-        if !service.status.lock().unwrap().phase.eq("unconfigured") {
-            publish(
-                app,
-                &service,
-                Status {
-                    phase: "unconfigured",
-                    ..Default::default()
-                },
-            );
-        }
-        return;
-    }
+    let feed = endpoint();
     publish(
         app,
         &service,
@@ -169,23 +149,11 @@ async fn run_check(app: &AppHandle, background: bool) {
             ..Default::default()
         },
     );
-    let (update, phase) = match discover(app, &feed).await {
+    let (update, phase) = match discover(app, feed).await {
         Ok(update) => (update, "current"),
         Err(phase) => (None, phase),
     };
-    if endpoint(&state.config.lock().unwrap()) != feed {
-        *pending = None;
-        publish(
-            app,
-            &service,
-            Status {
-                phase: "idle",
-                ..Default::default()
-            },
-        );
-        return;
-    }
-    *pending = update.map(|update| (feed.clone(), update));
+    *pending = update.map(|update| (feed.to_owned(), update));
     let Some((_, update)) = pending.as_ref() else {
         publish(
             app,
@@ -200,7 +168,7 @@ async fn run_check(app: &AppHandle, background: bool) {
     publish(app, &service, available(update));
     notify(app, &update.version);
     if background && state.config.lock().unwrap().auto_install_updates && !window_is_visible(app) {
-        download_and_install(app, &service, update, &feed, true).await;
+        download_and_install(app, &service, update, true).await;
     }
 }
 
@@ -214,7 +182,6 @@ async fn download_and_install(
     app: &AppHandle,
     service: &Updates,
     update: &Update,
-    feed: &str,
     automatic: bool,
 ) {
     publish(
@@ -265,11 +232,11 @@ async fn download_and_install(
     };
     let state = app.state::<Arc<AppState>>();
     let _install = state.translation_activity.write().await;
-    let still_selected = {
+    let still_allowed = {
         let cfg = state.config.lock().unwrap();
-        endpoint(&cfg) == feed && (!automatic || cfg.auto_install_updates)
+        !automatic || cfg.auto_install_updates
     };
-    if !still_selected || (automatic && window_is_visible(app)) {
+    if !still_allowed || (automatic && window_is_visible(app)) {
         publish(
             app,
             service,
@@ -311,20 +278,8 @@ pub async fn install_update(app: AppHandle) {
     let Ok(pending) = service.pending.try_lock() else {
         return;
     };
-    if let Some((feed, update)) = pending.as_ref() {
-        let state = app.state::<Arc<AppState>>();
-        if endpoint(&state.config.lock().unwrap()) == feed {
-            download_and_install(&app, &service, update, feed, false).await;
-        } else {
-            publish(
-                &app,
-                &service,
-                Status {
-                    phase: "idle",
-                    ..Default::default()
-                },
-            );
-        }
+    if let Some((_, update)) = pending.as_ref() {
+        download_and_install(&app, &service, update, false).await;
     }
 }
 

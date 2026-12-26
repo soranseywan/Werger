@@ -90,7 +90,6 @@
     cfgTheme: document.getElementById("cfgTheme"),
     cfgAutoHide: document.getElementById("cfgAutoHide"),
     cfgAutoInstallUpdates: document.getElementById("cfgAutoInstallUpdates"),
-    cfgUpdateEndpoint: document.getElementById("cfgUpdateEndpoint"),
     updateInstalled: document.getElementById("updateInstalled"),
     updateStatus: document.getElementById("updateStatus"),
     updateDetails: document.getElementById("updateDetails"),
@@ -742,7 +741,6 @@
     el.cfgAutoHide.checked = Boolean(cfg.auto_hide_on_blur);
     el.cfgLaunchStartup.checked = Boolean(cfg.launch_at_startup);
     el.cfgAutoInstallUpdates.checked = Boolean(cfg.auto_install_updates);
-    el.cfgUpdateEndpoint.value = cfg.update_endpoint || "";
     el.cfgHotkey.textContent = cfg.hotkey || tr("not_set");
     el.cfgReplaceHotkey.textContent = cfg.replace_hotkey || tr("not_set");
     delete el.cfgHotkey.dataset.value;
@@ -797,7 +795,6 @@
       auto_hide_on_blur: el.cfgAutoHide.checked,
       launch_at_startup: Boolean(el.cfgLaunchStartup.checked),
       auto_install_updates: el.cfgAutoInstallUpdates.checked,
-      update_endpoint: el.cfgUpdateEndpoint.value.trim(),
     };
 
     try {
@@ -816,7 +813,7 @@
       }, 2200);
     } catch (err) {
       el.saveStatus.classList.add("is-error");
-      el.saveStatus.textContent = err === "update_invalid_url" ? tr(err) : String(err);
+      el.saveStatus.textContent = String(err);
     }
   }
 
@@ -845,11 +842,6 @@
   }
 
   async function runUpdateAction(command, phase) {
-    if (el.cfgUpdateEndpoint.value.trim() !== (state.config.update_endpoint || "")) {
-      state.update = { ...state.update, phase: "save_source" };
-      renderUpdateStatus();
-      return;
-    }
     state.update = { ...state.update, phase };
     renderUpdateStatus();
     try {

@@ -86,13 +86,9 @@ pub fn save_config(
     mut new_config: AppConfig,
 ) -> Result<AppConfig, String> {
     new_config.ensure_valid();
-    new_config.update_endpoint = new_config.update_endpoint.trim().to_owned();
-    if !new_config.update_endpoint.is_empty() && crate::updates::update_url(&new_config.update_endpoint).is_none() {
-        return Err("update_invalid_url".into());
-    }
     let update_settings_changed = {
         let current = state.config.lock().unwrap();
-        current.update_endpoint != new_config.update_endpoint || current.auto_install_updates != new_config.auto_install_updates
+        current.auto_install_updates != new_config.auto_install_updates
     };
 
     let old_startup = {

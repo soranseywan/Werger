@@ -107,7 +107,6 @@ pub struct AppConfig {
     /// Launch Werger automatically when Windows starts (HKCU Run key).
     pub launch_at_startup: bool,
     pub auto_install_updates: bool,
-    pub update_endpoint: String,
 
     /// Pinned favorite target languages shown as quick-switch pills.
     pub pinned_langs: Vec<String>,
@@ -141,8 +140,7 @@ impl Default for AppConfig {
             ui_lang: "en".to_string(),
             auto_hide_on_blur: true,
             launch_at_startup: false,
-            auto_install_updates: false,
-            update_endpoint: String::new(),
+            auto_install_updates: true,
             pinned_langs: vec![
                 "en".to_string(),
                 "fa".to_string(),
@@ -242,5 +240,17 @@ mod tests {
         assert_eq!(loaded.provider, ProviderKind::Gemini);
         assert_eq!(loaded.ui_style, "fluent2");
         assert_eq!(loaded.ui_lang, "ku");
+    }
+
+    #[test]
+    fn legacy_config_ignores_removed_update_endpoint() {
+        let tmp = std::env::temp_dir().join(format!("werger_cfg_legacy_{}.json", std::process::id()));
+        fs::write(&tmp, r#"{"update_endpoint":"https://example.com/old.json","ui_lang":"fa"}"#)
+            .expect("write legacy config");
+        let loaded = AppConfig::load_from(&tmp);
+        let _ = fs::remove_file(&tmp);
+
+        assert_eq!(loaded.ui_lang, "fa");
+        assert!(loaded.auto_install_updates);
     }
 }
