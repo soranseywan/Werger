@@ -32,7 +32,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDcxMkNEQzExRjJGMzJFMjcKUldRbkx2UHlFZHdzY1ZXZkVYT1J6aVN6dUQxRVM2Sk1hL04zOE45ZGpaYjIxNU9ia1MyTnFZd1cK"
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDAxQUI0RDIyNTdDNjUwRDIKUldUU1VNWlhJazJyQWFxZ2YvSDAyZFJpdUhxVjk0anJtdEJ2cHFpMGZadjJYdjIxWTVJVW9lRnIK"
     }
   },
   "bundle": {
