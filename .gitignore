@@ -16,3 +16,8 @@ Thumbs.db
 .env.*
 config.json
 /update-dist/
+
+# Internal notes and session files
+AGENTS.md
+HANDOFF.md
+.ai-memory/
