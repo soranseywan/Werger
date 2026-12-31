@@ -71,12 +71,12 @@ pub fn frontend_ready(app: AppHandle, state: State<'_, Arc<AppState>>) {
 
 #[tauri::command]
 pub fn get_config(state: State<'_, Arc<AppState>>) -> AppConfig {
-    let mut cfg = state.config.lock().unwrap().clone();
+    let mut cfg_guard = state.config.lock().unwrap();
     #[cfg(windows)]
     {
-        cfg.launch_at_startup = platform::is_launch_at_startup_enabled();
+        cfg_guard.launch_at_startup = platform::is_launch_at_startup_enabled();
     }
-    cfg
+    cfg_guard.clone()
 }
 
 #[tauri::command]
@@ -91,16 +91,9 @@ pub fn save_config(
         current.auto_install_updates != new_config.auto_install_updates
     };
 
-    let old_startup = {
-        let cfg = state.config.lock().unwrap();
-        cfg.launch_at_startup
-    };
-
     hotkey::register_hotkeys(&app, &state, &new_config.hotkey, &new_config.replace_hotkey)?;
 
-    if old_startup != new_config.launch_at_startup {
-        platform::set_launch_at_startup(new_config.launch_at_startup)?;
-    }
+    platform::set_launch_at_startup(new_config.launch_at_startup)?;
 
     new_config.save()?;
     *state.config.lock().unwrap() = new_config.clone();

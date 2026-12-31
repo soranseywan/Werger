@@ -1,6 +1,6 @@
 [package]
 name = "werger"
-version = "0.2.3"
+version = "0.2.4"
 description = "Werger — Ultra-lightweight smart desktop translator powered by Rust & Tauri"
 authors = ["Werger"]
 edition = "2021"

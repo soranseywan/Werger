@@ -44,6 +44,7 @@ pub struct AppState {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let initial_cfg = AppConfig::load();
+    platform::repair_launch_at_startup_if_needed(initial_cfg.launch_at_startup);
     let initial_hotkey = initial_cfg.hotkey.clone();
     let initial_replace_hotkey = initial_cfg.replace_hotkey.clone();
 
